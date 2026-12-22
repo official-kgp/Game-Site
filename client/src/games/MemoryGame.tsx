@@ -226,15 +226,20 @@ export default function MemoryGame() {
         setMatched(old => [...new Set([...old, ...message.indices!])]);
         setOpen(old => old.filter(index => !message.indices!.includes(index)));
         setTurns(message.turns ?? turns);
-        setScores(old => {
+        setBusy(false);
+        const serverScores = (message as ServerMessage & { scores?: number[] }).scores;
+        if (serverScores) setScores([serverScores[0] ?? 0, serverScores[1] ?? 0]);
+        else setScores(old => {
           const next: [number, number] = [...old];
           if (message.player === 0 || message.player === 1) next[message.player]++;
           return next;
         });
       } else if (message.type === "pair-missed") {
         setTurns(message.turns ?? turns);
+        setBusy(true);
       } else if (message.type === "hide" && message.indices) {
         setOpen(old => old.filter(index => !message.indices!.includes(index)));
+        setBusy(false);
       } else if (message.type === "turn") {
         setCurrentPlayer(message.player ?? 0);
         setBusy(false);
@@ -242,6 +247,8 @@ export default function MemoryGame() {
       } else if (message.type === "match-ended") {
         setOnlineStatus("finished");
         setBusy(false);
+        const finalScores = (message as ServerMessage & { scores?: number[] }).scores;
+        if (finalScores) setScores([finalScores[0] ?? 0, finalScores[1] ?? 0]);
         setOnlineMessage(message.reason === "completed" ? "対戦終了！結果を確認しよう。" : "対戦が終了しました。");
       } else if (message.type === "opponent-left") {
         setOnlineStatus("finished");
@@ -260,9 +267,11 @@ export default function MemoryGame() {
       setOnlineMessage("対戦サーバーに接続できませんでした。");
     };
     socket.onclose = () => {
-      if (socketRef.current === socket && (onlineStatus === "playing" || onlineStatus === "searching")) {
+      if (socketRef.current === socket) {
+        socketRef.current = null;
         setOnlineStatus("error");
         setOnlineMessage("サーバーとの接続が切れました。");
+        setBusy(false);
       }
     };
   };
@@ -300,6 +309,8 @@ export default function MemoryGame() {
   const isOnline = mode === "online";
   const complete = isOnline ? onlineStatus === "finished" && matched.length === 12 : engineRef.current?.isComplete() ?? false;
   const active = isOnline ? currentPlayer === mySeat : currentPlayer === 0;
+  const ownScore = isOnline && mySeat !== null ? scores[mySeat] : scores[0];
+  const rivalScore = isOnline && mySeat !== null ? scores[1 - mySeat] : scores[1];
   const shownFaces = faces.length ? faces : Array.from({ length: 12 }, () => -1);
 
   return (
@@ -319,13 +330,13 @@ export default function MemoryGame() {
             <div className={`memory-player-card ${!isOnline && currentPlayer === 0 ? "turn-active" : ""} ${isOnline && mySeat === 0 && currentPlayer === 0 ? "turn-active" : ""}`}>
               <div className="memory-player-avatar player-you"><UserRound size={22}/></div>
               <div><span>PLAYER 1</span><strong>{isOnline && mySeat === 1 ? "対戦相手" : "あなた"}</strong></div>
-              <b>{scores[isOnline && mySeat === 1 ? 1 : 0]} <small>ペア</small></b>
+              <b>{scores[0]} <small>ペア</small></b>
             </div>
             <div className="memory-vs">VS</div>
             <div className={`memory-player-card ${!isOnline && currentPlayer === 1 ? "turn-active" : ""} ${isOnline && mySeat === 0 && currentPlayer === 1 ? "turn-active" : ""}`}>
               <div className="memory-player-avatar player-rival">{isOnline ? <Globe2 size={22}/> : "風"}</div>
               <div><span>PLAYER 2</span><strong>{isOnline && mySeat === 0 ? "対戦相手" : isOnline ? "あなた" : "風真いろは"}</strong></div>
-              <b>{scores[isOnline && mySeat === 0 ? 1 : 1]} <small>ペア</small></b>
+              <b>{scores[1]} <small>ペア</small></b>
             </div>
           </div>
 
@@ -340,7 +351,7 @@ export default function MemoryGame() {
                 </button>;
               })}
             </div>
-            {complete && <div className="memory-end"><Trophy size={23}/><div><strong>{scores[0] === scores[1] ? "DRAW GAME" : scores[0] > scores[1] ? "YOU WIN!" : "NEXT TIME!"}</strong><span>対戦結果を記録しました。</span></div><button onClick={() => isOnline ? startOnline() : resetCpu()}><RotateCcw size={15}/> もう一度</button></div>}
+            {complete && <div className="memory-end"><Trophy size={23}/><div><strong>{ownScore === rivalScore ? "DRAW GAME" : ownScore > rivalScore ? "YOU WIN!" : "NEXT TIME!"}</strong><span>あなた {ownScore} ペア · 相手 {rivalScore} ペア</span></div><button onClick={() => isOnline ? startOnline() : resetCpu()}><RotateCcw size={15}/> もう一度</button></div>}
             {!isOnline && <p className="memory-turn-message">{cpuThinking ? <><LoaderCircle size={14} className="spin"/> 風真いろはが考えています…</> : currentPlayer === 0 ? "あなたの番です。カードを2枚めくろう！" : "風真いろはの番です。"}</p>}
             {isOnline && <p className="memory-turn-message">{onlineStatus === "playing" ? active ? "あなたの番です。カードを2枚めくろう！" : "対戦相手がカードを選んでいます…" : onlineMessage}</p>}
           </div>
@@ -353,7 +364,6 @@ export default function MemoryGame() {
         </section>}
         {!engineReady && !isOnline && <p className="arcade-loading"><LoaderCircle size={16} className="spin"/> C++ゲームエンジンを準備しています…</p>}
         {engineError && <p className="arcade-error" role="alert">{engineError}</p>}
-        {isOnline && matchId && <p className="memory-match-id">MATCH ID · {matchId.slice(0, 8)}</p>}
         {isOnline && !engineError && <p className="memory-network-note"><WifiOff size={13}/> ランダムマッチは匿名で参加できます。対戦相手が切断した場合は対戦を終了します。</p>}
       </div>
     </GameFrame>
