@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 
-type Props = { swingKey: number };
+type Props = { swingKey: number; finished: boolean };
 
-export default function ThreeBellScene({ swingKey }: Props) {
+export default function ThreeBellScene({ swingKey, finished }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const motionRef = useRef({ angle: -0.42, velocity: 0, bellImpulse: 0 });
   const [failed, setFailed] = useState(false);
@@ -266,6 +266,11 @@ export default function ThreeBellScene({ swingKey }: Props) {
       <canvas ref={canvasRef} aria-label="雪が降る夜の鐘楼と金色の梵鐘を斜め方向から見た3Dシーン" />
       {failed && <div className="bell3d-fallback">3D表示を開始できませんでした。WebGLに対応したブラウザでお試しください。</div>}
       <div className="bell3d-vignette" />
+      {finished && <div className="bell3d-celebration" role="status" aria-live="polite">
+        <span>THE LAST RING · NEW BEGINNING</span>
+        <strong>2027回達成！</strong>
+        <small>願いを込めた鐘の音が、新しい一年へ。</small>
+      </div>}
     </div>
   );
 }
