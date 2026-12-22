@@ -33,6 +33,7 @@ function faceLabel(face: number | null) {
 export default function MemoryGame() {
   const engineRef = useRef<MemoryEngine | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
+  const mySeatRef = useRef<number | null>(null);
   const cpuTimerRef = useRef<number | null>(null);
   const resolveTimerRef = useRef<number | null>(null);
   const [mode, setMode] = useState<Mode>("cpu");
@@ -190,6 +191,7 @@ export default function MemoryGame() {
     setTurns(0);
     setScores([0, 0]);
     setMySeat(null);
+    mySeatRef.current = null;
     setOnlineWinner(null);
 
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
@@ -210,6 +212,7 @@ export default function MemoryGame() {
         if (message.status === "cancelled") setOnlineStatus("idle");
       } else if (message.type === "matched") {
         setMySeat(message.player ?? null);
+        mySeatRef.current = message.player ?? null;
         setOnlineWinner(null);
         setCurrentPlayer(message.currentPlayer ?? 0);
         setFaces(Array.from({ length: message.cardCount ?? 12 }, () => -1));
@@ -244,7 +247,7 @@ export default function MemoryGame() {
       } else if (message.type === "turn") {
         setCurrentPlayer(message.player ?? 0);
         setBusy(false);
-        setOnlineMessage(message.player === mySeat ? "あなたの番です。2枚のカードをめくってみよう。" : "対戦相手が考えています…");
+        setOnlineMessage(message.player === mySeatRef.current ? "あなたの番です。2枚のカードをめくってみよう。" : "対戦相手が考えています…");
       } else if (message.type === "match-ended") {
         setOnlineStatus("finished");
         setBusy(false);
@@ -298,6 +301,9 @@ export default function MemoryGame() {
     setCpuThinking(false);
     setOnlineStatus("idle");
     setOnlineMessage("");
+    mySeatRef.current = null;
+    setMySeat(null);
+    setOnlineWinner(null);
     if (next === "cpu") void initializeCpu();
     else {
       setFaces([]);
