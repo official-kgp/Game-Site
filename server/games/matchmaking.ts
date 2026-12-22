@@ -113,10 +113,12 @@ function startMatch(a: ClientSocket, b: ClientSocket) {
       if (!stillPairable || !bothConnected) {
         metaA.matching = false;
         metaB.matching = false;
-        const survivor = a.readyState === WebSocket.OPEN && !metaA.matchId ? a
-          : b.readyState === WebSocket.OPEN && !metaB.matchId ? b
+        const survivor = a.readyState === WebSocket.OPEN && metaA.matching ? a
+          : b.readyState === WebSocket.OPEN && metaB.matching ? b
           : null;
         if (survivor) {
+          const survivorMeta = metadata.get(survivor);
+          if (survivorMeta) survivorMeta.matching = false;
           send(survivor, { type: "queue-status", status: "searching", position: 1 });
           enqueue(survivor);
         }
