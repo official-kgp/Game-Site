@@ -14,6 +14,7 @@ const MAX_QUEUE_LENGTH = 100;
 type ClientMeta = {
   id: string;
   queued: boolean;
+  matching: boolean;
   matchId: string | null;
   seat: 0 | 1 | null;
   messageTimes: number[];
@@ -98,13 +99,23 @@ function canSendMessage(meta: ClientMeta): boolean {
 }
 
 function startMatch(a: ClientSocket, b: ClientSocket) {
+  const metaA = metadata.get(a);
+  const metaB = metadata.get(b);
+  if (!metaA || !metaB) return;
+  metaA.matching = true;
+  metaB.matching = true;
+
   void (async () => {
-    const [metaA, metaB] = [metadata.get(a), metadata.get(b)];
-    if (!metaA || !metaB) return;
     try {
       const core = await loadServerGameCore();
-      if (a.readyState !== WebSocket.OPEN || b.readyState !== WebSocket.OPEN) {
-        const survivor = a.readyState === WebSocket.OPEN ? a : b.readyState === WebSocket.OPEN ? b : null;
+      const stillPairable = metaA.matching && metaB.matching;
+      const bothConnected = a.readyState === WebSocket.OPEN && b.readyState === WebSocket.OPEN;
+      if (!stillPairable || !bothConnected) {
+        metaA.matching = false;
+        metaB.matching = false;
+        const survivor = a.readyState === WebSocket.OPEN && !metaA.matchId ? a
+          : b.readyState === WebSocket.OPEN && !metaB.matchId ? b
+          : null;
         if (survivor) {
           send(survivor, { type: "queue-status", status: "searching", position: 1 });
           enqueue(survivor);
@@ -117,12 +128,14 @@ function startMatch(a: ClientSocket, b: ClientSocket) {
       const id = randomUUID();
       const match: Match = { id, engine, players: [a, b], scores: [0, 0], resolutionTimer: null, turnTimer: null };
       matches.set(id, match);
-      metaA.queued = false; metaA.matchId = id; metaA.seat = 0;
-      metaB.queued = false; metaB.matchId = id; metaB.seat = 1;
-      send(a, { type: "matched", matchId: id, player: 0, cardCount: engine.getCardCount(), currentPlayer: engine.getCurrentPlayer() });
-      send(b, { type: "matched", matchId: id, player: 1, cardCount: engine.getCardCount(), currentPlayer: engine.getCurrentPlayer() });
+      metaA.queued = false; metaA.matching = false; metaA.matchId = id; metaA.seat = 0;
+      metaB.queued = false; metaB.matching = false; metaB.matchId = id; metaB.seat = 1;
+      send(a, { type: "matched", player: 0, cardCount: engine.getCardCount(), currentPlayer: engine.getCurrentPlayer() });
+      send(b, { type: "matched", player: 1, cardCount: engine.getCardCount(), currentPlayer: engine.getCurrentPlayer() });
       armTurnTimeout(match);
     } catch (error) {
+      metaA.matching = false;
+      metaB.matching = false;
       removeFromQueue(a);
       removeFromQueue(b);
       send(a, { type: "error", message: "対戦エンジンを起動できませんでした。時間をおいて再接続してください。" });
@@ -134,7 +147,7 @@ function startMatch(a: ClientSocket, b: ClientSocket) {
 
 function enqueue(socket: ClientSocket) {
   const meta = metadata.get(socket);
-  if (!meta || socket.readyState !== WebSocket.OPEN || meta.matchId) return;
+  if (!meta || socket.readyState !== WebSocket.OPEN || meta.matchId || meta.matching) return;
   if (meta.queued) {
     send(socket, { type: "queue-status", status: "searching", position: 1 });
     return;
@@ -254,6 +267,7 @@ export function attachMemoryMatchmaking(server: Server) {
     const meta: ClientMeta = {
       id: randomUUID(),
       queued: false,
+      matching: false,
       matchId: null,
       seat: null,
       messageTimes: [],
@@ -294,6 +308,7 @@ export function attachMemoryMatchmaking(server: Server) {
             break;
           }
           removeFromQueue(socket);
+          meta.matching = false;
           send(socket, { type: "queue-status", status: "cancelled" });
           break;
         case "move":
