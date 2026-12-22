@@ -39,6 +39,7 @@ export default function EmaEditor() {
   const [wish, setWish] = useState("2027年も、笑顔いっぱいの一年に！");
   const [imageError, setImageError] = useState("");
   const [exporting, setExporting] = useState(false);
+  const objectUrlsRef = useRef<Set<string>>(new Set());
 
   const snapshot = () => ({ strokes: strokes.map(stroke => ({ ...stroke, points: [...stroke.points] })), layers: layers.map(layer => ({ ...layer })) });
   const saveHistory = () => {
@@ -69,8 +70,9 @@ export default function EmaEditor() {
   }, [strokes]);
 
   useEffect(() => () => {
-    for (const layer of layers) if (layer.type === "image" && layer.src?.startsWith("blob:")) URL.revokeObjectURL(layer.src);
-  }, [layers]);
+    for (const url of objectUrlsRef.current) URL.revokeObjectURL(url);
+    objectUrlsRef.current.clear();
+  }, []);
 
   const undo = () => {
     const previous = historyRef.current.pop();
@@ -152,7 +154,9 @@ export default function EmaEditor() {
       return;
     }
     saveHistory();
-    const layer: Layer = { id: crypto.randomUUID(), type: "image", src: URL.createObjectURL(file), x: 50, y: 66, scale: 1, rotation: 0, frame: "white" };
+    const objectUrl = URL.createObjectURL(file);
+    objectUrlsRef.current.add(objectUrl);
+    const layer: Layer = { id: crypto.randomUUID(), type: "image", src: objectUrl, x: 50, y: 66, scale: 1, rotation: 0, frame: "white" };
     setLayers(old => [...old, layer]);
     setSelectedId(layer.id);
     setTool("select");
@@ -193,8 +197,6 @@ export default function EmaEditor() {
   const deleteSelected = () => {
     if (!selectedId) return;
     saveHistory();
-    const target = layers.find(layer => layer.id === selectedId);
-    if (target?.type === "image" && target.src?.startsWith("blob:")) URL.revokeObjectURL(target.src);
     setLayers(old => old.filter(layer => layer.id !== selectedId));
     setSelectedId(null);
   };
@@ -202,7 +204,6 @@ export default function EmaEditor() {
   const clearAll = () => {
     if (!strokes.length && !layers.length) return;
     saveHistory();
-    for (const layer of layers) if (layer.type === "image" && layer.src?.startsWith("blob:")) URL.revokeObjectURL(layer.src);
     setStrokes([]);
     setLayers([]);
     setSelectedId(null);
@@ -349,7 +350,7 @@ export default function EmaEditor() {
           </section>
           {selected && <section className="ema-control-section ema-selected-panel">
             <h3><MousePointer2 size={16}/> 選択中のオブジェクト</h3>
-            {selected.type === "text" && <label className="ema-label">テキスト<input value={selected.text ?? ""} onChange={event => setLayers(old => old.map(layer => layer.id === selected.id ? { ...layer, text: event.target.value } : layer))}/></label>}
+            {selected.type === "text" && <label className="ema-label">テキスト<input value={selected.text ?? ""} onFocus={saveHistory} onChange={event => setLayers(old => old.map(layer => layer.id === selected.id ? { ...layer, text: event.target.value } : layer))}/></label>}
             <label className="ema-range-label">サイズ <strong>{Math.round(selected.scale * 100)}%</strong></label>
             <input className="ema-range" type="range" min="60" max="170" value={Math.round(selected.scale * 100)} onChange={event => updateSelected({ scale: Number(event.target.value) / 100 })}/>
             <label className="ema-range-label">回転 <strong>{selected.rotation}°</strong></label>
