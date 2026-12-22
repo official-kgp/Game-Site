@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Download, Eraser, Frame, ImagePlus, Minus, MousePointer2, PenLine, Plus, Redo2, RotateCcw, RotateCw, Trash2, Type, Undo2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Download, Eraser, Frame, ImagePlus, MousePointer2, PenLine, Plus, Redo2, RotateCcw, Trash2, Type, Undo2 } from "lucide-react";
+import type { PointerEvent as ReactPointerEvent } from "react";
 import GameFrame from "./GameFrame";
 
 type Point = { x: number; y: number };
@@ -92,7 +93,7 @@ export default function EmaEditor() {
     setSelectedId(null);
   };
 
-  const getPoint = (event: React.PointerEvent<HTMLCanvasElement>) => {
+  const getPoint = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
     return {
       x: Math.max(0, Math.min(WIDTH, (event.clientX - rect.left) * WIDTH / rect.width)),
@@ -100,7 +101,7 @@ export default function EmaEditor() {
     };
   };
 
-  const drawStart = (event: React.PointerEvent<HTMLCanvasElement>) => {
+  const drawStart = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     if (tool === "select") return;
     event.preventDefault();
     saveHistory();
@@ -117,7 +118,7 @@ export default function EmaEditor() {
     setStrokes(old => [...old, stroke]);
   };
 
-  const drawMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
+  const drawMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     if (!drawingRef.current) return;
     const point = getPoint(event);
     setStrokes(old => {
@@ -163,7 +164,7 @@ export default function EmaEditor() {
     setImageError("");
   };
 
-  const startDragLayer = (event: React.PointerEvent<HTMLDivElement>, layer: Layer) => {
+  const startDragLayer = (event: ReactPointerEvent<HTMLDivElement>, layer: Layer) => {
     if (tool !== "select") return;
     event.stopPropagation();
     event.preventDefault();
@@ -175,7 +176,7 @@ export default function EmaEditor() {
     setSelectedId(layer.id);
   };
 
-  const moveLayer = (event: React.PointerEvent<HTMLDivElement>) => {
+  const moveLayer = (event: ReactPointerEvent<HTMLDivElement>) => {
     const drag = draggingRef.current;
     const rect = sheetRef.current?.getBoundingClientRect();
     if (!drag || !rect) return;
@@ -257,10 +258,10 @@ export default function EmaEditor() {
           context.fillText(layer.text ?? "", 0, 0, 780);
         } else if (layer.src) {
           const image = new Image();
-          image.src = layer.src;
           await new Promise<void>((resolve, reject) => {
             image.onload = () => resolve();
             image.onerror = () => reject(new Error("画像を書き出せませんでした。"));
+            image.src = layer.src!;
           });
           const maxWidth = 265;
           const maxHeight = 225;
@@ -312,7 +313,7 @@ export default function EmaEditor() {
             <div className="ema-sheet" ref={sheetRef}>
               <div className="ema-top-ribbon">かざま隊の絵馬</div>
               <div className="ema-string" />
-              <canvas ref={canvasRef} width={WIDTH} height={HEIGHT} onPointerDown={drawStart} onPointerMove={drawMove} onPointerUp={drawEnd} onPointerCancel={drawEnd} onPointerLeave={drawEnd}/>
+              <canvas ref={canvasRef} width={WIDTH} height={HEIGHT} onPointerDown={drawStart} onPointerMove={drawMove} onPointerUp={drawEnd} onPointerCancel={drawEnd}/>
               {layers.map(layer => <div
                 key={layer.id}
                 className={`ema-object ${layer.type === "text" ? "ema-text-object" : "ema-image-object"} ${layer.frame === "white" ? "frame-white" : ""} ${layer.frame === "gold" ? "frame-gold" : ""} ${layer.frame === "flower" ? "frame-flower" : ""} ${selectedId === layer.id ? "is-selected" : ""}`}
