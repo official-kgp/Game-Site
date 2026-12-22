@@ -39,7 +39,8 @@ let corePromise: Promise<GameCoreModule> | null = null;
 export function loadGameCore(): Promise<GameCoreModule> {
   if (!corePromise) {
     corePromise = (async () => {
-      const generated = await import(/* @vite-ignore */ "/wasm/game_core.js") as { default: Factory };
+      const modulePath = "/wasm/game_core.js";
+      const generated = await import(/* @vite-ignore */ modulePath) as { default: Factory };
       return generated.default({
         locateFile: (file: string) => `/wasm/${file}`,
       });
