@@ -63,7 +63,7 @@ Official setup guide: https://emscripten.org/docs/getting_started/downloads.html
 Run from the repository root:
 
 ```bash
-npm install
+npm install --legacy-peer-deps
 npm run check
 npm test
 npm run dev
