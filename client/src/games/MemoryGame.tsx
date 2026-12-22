@@ -221,12 +221,12 @@ export default function MemoryGame() {
         setFaces(old => { const next = [...old]; next[message.index!] = message.faceId!; return next; });
         setOpen(old => old.includes(message.index!) ? old : [...old, message.index!]);
         if (message.outcome === 2 || message.outcome === 3 || message.outcome === 4) setTurns(message.turns ?? (turns + 1));
-        setBusy(false);
+        setBusy(message.outcome === 2 || message.outcome === 3 || message.outcome === 4);
       } else if (message.type === "pair-found" && message.indices) {
         setMatched(old => [...new Set([...old, ...message.indices!])]);
         setOpen(old => old.filter(index => !message.indices!.includes(index)));
         setTurns(message.turns ?? turns);
-        setBusy(false);
+        setBusy(true);
         const serverScores = (message as ServerMessage & { scores?: number[] }).scores;
         if (serverScores) setScores([serverScores[0] ?? 0, serverScores[1] ?? 0]);
         else setScores(old => {
@@ -239,7 +239,7 @@ export default function MemoryGame() {
         setBusy(true);
       } else if (message.type === "hide" && message.indices) {
         setOpen(old => old.filter(index => !message.indices!.includes(index)));
-        setBusy(false);
+        setBusy(true);
       } else if (message.type === "turn") {
         setCurrentPlayer(message.player ?? 0);
         setBusy(false);
