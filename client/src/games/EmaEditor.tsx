@@ -27,7 +27,7 @@ const FRAMES: Layer["frame"][] = ["plain", "white", "gold", "flower"];
 export default function EmaEditor() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
-  const drawingRef = useRef(false);
+  const activeStrokeRef = useRef<Stroke | null>(null);
   const draggingRef = useRef<{ id: string; startX: number; startY: number; originX: number; originY: number } | null>(null);
   const historyRef = useRef<Snapshot[]>([]);
   const futureRef = useRef<Snapshot[]>([]);
@@ -106,7 +106,6 @@ export default function EmaEditor() {
     event.preventDefault();
     saveHistory();
     event.currentTarget.setPointerCapture(event.pointerId);
-    drawingRef.current = true;
     const point = getPoint(event);
     const stroke: Stroke = {
       id: crypto.randomUUID(),
@@ -115,22 +114,51 @@ export default function EmaEditor() {
       width: tool === "eraser" ? Math.max(25, penWidth * 4) : penWidth,
       erase: tool === "eraser",
     };
-    setStrokes(old => [...old, stroke]);
+    activeStrokeRef.current = stroke;
+
+    const context = event.currentTarget.getContext("2d");
+    if (!context) return;
+    context.save();
+    context.globalCompositeOperation = stroke.erase ? "destination-out" : "source-over";
+    context.strokeStyle = stroke.color;
+    context.lineWidth = stroke.width;
+    context.lineCap = "round";
+    context.lineJoin = "round";
+    context.beginPath();
+    context.moveTo(point.x, point.y);
+    context.lineTo(point.x + 0.1, point.y + 0.1);
+    context.stroke();
+    context.restore();
   };
 
   const drawMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-    if (!drawingRef.current) return;
+    const stroke = activeStrokeRef.current;
+    if (!stroke) return;
     const point = getPoint(event);
-    setStrokes(old => {
-      if (!old.length) return old;
-      const next = [...old];
-      const last = next[next.length - 1];
-      next[next.length - 1] = { ...last, points: [...last.points, point] };
-      return next;
-    });
+    const previous = stroke.points[stroke.points.length - 1];
+    stroke.points.push(point);
+
+    const context = event.currentTarget.getContext("2d");
+    if (!context) return;
+    context.save();
+    context.globalCompositeOperation = stroke.erase ? "destination-out" : "source-over";
+    context.strokeStyle = stroke.color;
+    context.lineWidth = stroke.width;
+    context.lineCap = "round";
+    context.lineJoin = "round";
+    context.beginPath();
+    context.moveTo(previous.x, previous.y);
+    context.lineTo(point.x, point.y);
+    context.stroke();
+    context.restore();
   };
 
-  const drawEnd = () => { drawingRef.current = false; };
+  const drawEnd = () => {
+    const stroke = activeStrokeRef.current;
+    if (!stroke) return;
+    activeStrokeRef.current = null;
+    setStrokes(old => [...old, { ...stroke, points: [...stroke.points] }]);
+  };
 
   const addText = () => {
     const value = wish.trim();
