@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Download, Eraser, Frame, ImagePlus, MousePointer2, PenLine, Plus, Redo2, RotateCcw, Trash2, Type, Undo2 } from "lucide-react";
-import type { PointerEvent as ReactPointerEvent } from "react";
+import type { ChangeEvent, PointerEvent as ReactPointerEvent } from "react";
 import GameFrame from "./GameFrame";
 
 type Point = { x: number; y: number };
@@ -170,7 +170,7 @@ export default function EmaEditor() {
     setTool("select");
   };
 
-  const addImage = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const addImage = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file || !file.type.startsWith("image/")) return;
