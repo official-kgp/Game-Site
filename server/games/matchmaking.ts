@@ -8,6 +8,7 @@ const ENDPOINT = "/api/games/memory/ws";
 const MAX_MESSAGES_PER_WINDOW = 28;
 const MESSAGE_WINDOW_MS = 10_000;
 const MISMATCH_REVEAL_MS = 950;
+const TURN_TIMEOUT_MS = 45_000;
 const MAX_QUEUE_LENGTH = 100;
 
 type ClientMeta = {
@@ -24,7 +25,8 @@ type Match = {
   engine: MemoryEngine;
   players: [ClientSocket, ClientSocket];
   scores: [number, number];
-  timer: ReturnType<typeof setTimeout> | null;
+  resolutionTimer: ReturnType<typeof setTimeout> | null;
+  turnTimer: ReturnType<typeof setTimeout> | null;
 };
 
 const waiting: ClientSocket[] = [];
@@ -47,7 +49,8 @@ function removeFromQueue(socket: ClientSocket) {
 }
 
 function clearMatch(match: Match) {
-  if (match.timer) clearTimeout(match.timer);
+  if (match.resolutionTimer) clearTimeout(match.resolutionTimer);
+  if (match.turnTimer) clearTimeout(match.turnTimer);
   matches.delete(match.id);
   for (const player of match.players) {
     const meta = metadata.get(player);
@@ -58,9 +61,19 @@ function clearMatch(match: Match) {
   }
 }
 
-function finishMatch(match: Match, reason: string) {
+function armTurnTimeout(match: Match) {
+  if (match.turnTimer) clearTimeout(match.turnTimer);
+  match.turnTimer = setTimeout(() => {
+    if (!matches.has(match.id)) return;
+    const timedOutPlayer = match.engine.getCurrentPlayer();
+    finishMatch(match, "timeout", (1 - timedOutPlayer) as 0 | 1);
+  }, TURN_TIMEOUT_MS);
+}
+
+function finishMatch(match: Match, reason: string, forcedWinner?: 0 | 1) {
   if (!matches.has(match.id)) return;
-  const winner = match.scores[0] === match.scores[1] ? null : match.scores[0] > match.scores[1] ? 0 : 1;
+  const scoreWinner = match.scores[0] === match.scores[1] ? null : match.scores[0] > match.scores[1] ? 0 : 1;
+  const winner = forcedWinner === undefined ? scoreWinner : forcedWinner;
   broadcast(match, { type: "match-ended", reason, scores: match.scores, winner });
   clearMatch(match);
 }
@@ -102,12 +115,13 @@ function startMatch(a: ClientSocket, b: ClientSocket) {
       const seed = randomBytes(4).readUInt32BE(0);
       const engine = new core.MemoryGame(seed, 6, 2);
       const id = randomUUID();
-      const match: Match = { id, engine, players: [a, b], scores: [0, 0], timer: null };
+      const match: Match = { id, engine, players: [a, b], scores: [0, 0], resolutionTimer: null, turnTimer: null };
       matches.set(id, match);
       metaA.queued = false; metaA.matchId = id; metaA.seat = 0;
       metaB.queued = false; metaB.matchId = id; metaB.seat = 1;
       send(a, { type: "matched", matchId: id, player: 0, cardCount: engine.getCardCount(), currentPlayer: engine.getCurrentPlayer() });
       send(b, { type: "matched", matchId: id, player: 1, cardCount: engine.getCardCount(), currentPlayer: engine.getCurrentPlayer() });
+      armTurnTimeout(match);
     } catch (error) {
       removeFromQueue(a);
       removeFromQueue(b);
@@ -165,6 +179,11 @@ function handleMove(socket: ClientSocket, index: unknown) {
     return;
   }
 
+  if (match.turnTimer) {
+    clearTimeout(match.turnTimer);
+    match.turnTimer = null;
+  }
+
   broadcast(match, {
     type: "reveal",
     player: meta.seat,
@@ -188,19 +207,23 @@ function handleMove(socket: ClientSocket, index: unknown) {
       finishMatch(match, "completed");
     } else {
       broadcast(match, { type: "turn", player: match.engine.getCurrentPlayer() });
+      armTurnTimeout(match);
     }
     return;
   }
 
   if (outcome === 3) {
     broadcast(match, { type: "pair-missed", indices: [firstIndex, index], turns: match.engine.getTurns() });
-    match.timer = setTimeout(() => {
+    match.resolutionTimer = setTimeout(() => {
       if (!matches.has(match.id)) return;
       match.engine.resolve();
       broadcast(match, { type: "hide", indices: [firstIndex, index] });
       broadcast(match, { type: "turn", player: match.engine.getCurrentPlayer() });
-      match.timer = null;
+      match.resolutionTimer = null;
+      armTurnTimeout(match);
     }, MISMATCH_REVEAL_MS);
+  } else if (outcome === 1) {
+    armTurnTimeout(match);
   }
 }
 
@@ -289,8 +312,14 @@ export function attachMemoryMatchmaking(server: Server) {
       if (meta.matchId) {
         const match = matches.get(meta.matchId);
         if (match) {
-          const opponent = match.players[1 - (meta.seat ?? 0)];
-          send(opponent, { type: "opponent-left" });
+          const opponentSeat = (1 - (meta.seat ?? 0)) as 0 | 1;
+          const opponent = match.players[opponentSeat];
+          send(opponent, {
+            type: "match-ended",
+            reason: "opponent-disconnected",
+            scores: match.scores,
+            winner: opponentSeat,
+          });
           clearMatch(match);
         }
       }
