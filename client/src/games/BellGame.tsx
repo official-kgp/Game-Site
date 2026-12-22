@@ -102,7 +102,7 @@ export default function BellGame() {
             <div><span className="tiny-label">NEW YEAR CHALLENGE</span><strong>願いを込めて、ひと撞き。</strong></div>
             <span className="bell-badge"><Sparkles size={13}/> 5倍のご利益あり</span>
           </div>
-          <ThreeBellScene swingKey={swingKey}/>
+          <ThreeBellScene swingKey={swingKey} finished={finished}/>
           <div className="bell-action-area">
             <button className="bell-hit-button" onClick={ring} disabled={!ready || finished}>
               <BellRing size={21}/><span>{finished ? "達成！おめでとう" : ready ? "鐘を撞く" : "準備中…"}</span><kbd> TAP </kbd>
