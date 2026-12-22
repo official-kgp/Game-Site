@@ -8,6 +8,7 @@ const ENDPOINT = "/api/games/memory/ws";
 const MAX_MESSAGES_PER_WINDOW = 28;
 const MESSAGE_WINDOW_MS = 10_000;
 const MISMATCH_REVEAL_MS = 950;
+const MAX_QUEUE_LENGTH = 100;
 
 type ClientMeta = {
   id: string;
@@ -18,11 +19,11 @@ type ClientMeta = {
 };
 
 type ClientSocket = WebSocket & { kgpMeta?: ClientMeta };
-
 type Match = {
   id: string;
   engine: MemoryEngine;
   players: [ClientSocket, ClientSocket];
+  scores: [number, number];
   timer: ReturnType<typeof setTimeout> | null;
 };
 
@@ -59,7 +60,8 @@ function clearMatch(match: Match) {
 
 function finishMatch(match: Match, reason: string) {
   if (!matches.has(match.id)) return;
-  broadcast(match, { type: "match-ended", reason });
+  const winner = match.scores[0] === match.scores[1] ? null : match.scores[0] > match.scores[1] ? 0 : 1;
+  broadcast(match, { type: "match-ended", reason, scores: match.scores, winner });
   clearMatch(match);
 }
 
@@ -85,14 +87,22 @@ function canSendMessage(meta: ClientMeta): boolean {
 function startMatch(a: ClientSocket, b: ClientSocket) {
   void (async () => {
     const [metaA, metaB] = [metadata.get(a), metadata.get(b)];
-    if (!metaA || !metaB || a.readyState !== WebSocket.OPEN || b.readyState !== WebSocket.OPEN) return;
+    if (!metaA || !metaB) return;
     try {
       const core = await loadServerGameCore();
-      if (a.readyState !== WebSocket.OPEN || b.readyState !== WebSocket.OPEN) return;
+      if (a.readyState !== WebSocket.OPEN || b.readyState !== WebSocket.OPEN) {
+        const survivor = a.readyState === WebSocket.OPEN ? a : b.readyState === WebSocket.OPEN ? b : null;
+        if (survivor) {
+          send(survivor, { type: "queue-status", status: "searching", position: 1 });
+          enqueue(survivor);
+        }
+        return;
+      }
+
       const seed = randomBytes(4).readUInt32BE(0);
       const engine = new core.MemoryGame(seed, 6, 2);
       const id = randomUUID();
-      const match: Match = { id, engine, players: [a, b], timer: null };
+      const match: Match = { id, engine, players: [a, b], scores: [0, 0], timer: null };
       matches.set(id, match);
       metaA.queued = false; metaA.matchId = id; metaA.seat = 0;
       metaB.queued = false; metaB.matchId = id; metaB.seat = 1;
@@ -115,6 +125,10 @@ function enqueue(socket: ClientSocket) {
     send(socket, { type: "queue-status", status: "searching", position: 1 });
     return;
   }
+  if (waiting.length >= MAX_QUEUE_LENGTH) {
+    send(socket, { type: "error", message: "現在マッチングが混み合っています。少し待ってからお試しください。" });
+    return;
+  }
 
   while (waiting.length > 0) {
     const opponent = waiting.shift()!;
@@ -135,7 +149,7 @@ function handleMove(socket: ClientSocket, index: unknown) {
   const meta = metadata.get(socket);
   if (!meta?.matchId || meta.seat === null) return;
   const match = matches.get(meta.matchId);
-  if (!match || !Number.isInteger(index) || (index as number) < 0 || (index as number) >= match.engine.getCardCount()) {
+  if (!match || typeof index !== "number" || !Number.isInteger(index) || index < 0 || index >= match.engine.getCardCount()) {
     send(socket, { type: "move-rejected", reason: "invalid-move" });
     return;
   }
@@ -145,7 +159,7 @@ function handleMove(socket: ClientSocket, index: unknown) {
   }
 
   const firstIndex = match.engine.getFirstOpenCard();
-  const outcome = match.engine.choose(meta.seat, index as number);
+  const outcome = match.engine.choose(meta.seat, index);
   if (outcome < 0) {
     send(socket, { type: "move-rejected", reason: "card-unavailable" });
     return;
@@ -155,17 +169,20 @@ function handleMove(socket: ClientSocket, index: unknown) {
     type: "reveal",
     player: meta.seat,
     index,
-    faceId: match.engine.getCard(index as number),
+    faceId: match.engine.getCard(index),
     outcome,
+    turns: match.engine.getTurns(),
   });
 
   if (outcome === 2 || outcome === 4) {
+    match.scores[meta.seat] += 1;
     broadcast(match, {
       type: "pair-found",
       player: meta.seat,
       indices: [firstIndex, index],
       matchedPairs: match.engine.getMatchedPairs(),
       turns: match.engine.getTurns(),
+      scores: match.scores,
     });
     if (outcome === 4 || match.engine.isComplete()) {
       finishMatch(match, "completed");
@@ -209,7 +226,7 @@ export function attachMemoryMatchmaking(server: Server) {
     });
   });
 
-  wss.on("connection", (rawSocket) => {
+  wss.on("connection", rawSocket => {
     const socket = rawSocket as ClientSocket;
     const meta: ClientMeta = {
       id: randomUUID(),
@@ -227,14 +244,22 @@ export function attachMemoryMatchmaking(server: Server) {
         send(socket, { type: "error", message: "操作が多すぎます。少し待ってから再度お試しください。" });
         return;
       }
-      if (raw.byteLength > 768) return;
-      let message: { type?: unknown; index?: unknown };
-      try {
-        message = JSON.parse(raw.toString());
-      } catch {
+      const messageText = Array.isArray(raw) ? Buffer.concat(raw).toString("utf8")
+        : Buffer.isBuffer(raw) ? raw.toString("utf8")
+        : Buffer.from(raw as ArrayBuffer).toString("utf8");
+      if (Buffer.byteLength(messageText, "utf8") > 768) return;
+
+      let parsed: unknown;
+      try { parsed = JSON.parse(messageText); }
+      catch {
         send(socket, { type: "error", message: "メッセージを読み取れませんでした。" });
         return;
       }
+      if (!parsed || typeof parsed !== "object") {
+        send(socket, { type: "error", message: "メッセージ形式が正しくありません。" });
+        return;
+      }
+      const message = parsed as { type?: unknown; index?: unknown };
 
       switch (message.type) {
         case "queue":
