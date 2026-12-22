@@ -1,0 +1,280 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import type { IncomingMessage, Server } from "node:http";
+import { WebSocket, WebSocketServer } from "ws";
+import { loadServerGameCore } from "./gameEngine";
+import type { MemoryEngine } from "../../client/src/games/engine";
+
+const ENDPOINT = "/api/games/memory/ws";
+const MAX_MESSAGES_PER_WINDOW = 28;
+const MESSAGE_WINDOW_MS = 10_000;
+const MISMATCH_REVEAL_MS = 950;
+
+type ClientMeta = {
+  id: string;
+  queued: boolean;
+  matchId: string | null;
+  seat: 0 | 1 | null;
+  messageTimes: number[];
+};
+
+type ClientSocket = WebSocket & { kgpMeta?: ClientMeta };
+
+type Match = {
+  id: string;
+  engine: MemoryEngine;
+  players: [ClientSocket, ClientSocket];
+  timer: ReturnType<typeof setTimeout> | null;
+};
+
+const waiting: ClientSocket[] = [];
+const matches = new Map<string, Match>();
+const metadata = new WeakMap<ClientSocket, ClientMeta>();
+
+function send(socket: ClientSocket, payload: Record<string, unknown>) {
+  if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(payload));
+}
+
+function broadcast(match: Match, payload: Record<string, unknown>) {
+  for (const player of match.players) send(player, payload);
+}
+
+function removeFromQueue(socket: ClientSocket) {
+  const index = waiting.indexOf(socket);
+  if (index >= 0) waiting.splice(index, 1);
+  const meta = metadata.get(socket);
+  if (meta) meta.queued = false;
+}
+
+function clearMatch(match: Match) {
+  if (match.timer) clearTimeout(match.timer);
+  matches.delete(match.id);
+  for (const player of match.players) {
+    const meta = metadata.get(player);
+    if (meta) {
+      meta.matchId = null;
+      meta.seat = null;
+    }
+  }
+}
+
+function finishMatch(match: Match, reason: string) {
+  if (!matches.has(match.id)) return;
+  broadcast(match, { type: "match-ended", reason });
+  clearMatch(match);
+}
+
+function allowOrigin(request: IncomingMessage): boolean {
+  const origin = request.headers.origin;
+  const host = request.headers.host;
+  if (!origin || !host) return false;
+  try {
+    return new URL(origin).host.toLowerCase() === host.toLowerCase();
+  } catch {
+    return false;
+  }
+}
+
+function canSendMessage(meta: ClientMeta): boolean {
+  const now = Date.now();
+  meta.messageTimes = meta.messageTimes.filter(time => now - time < MESSAGE_WINDOW_MS);
+  if (meta.messageTimes.length >= MAX_MESSAGES_PER_WINDOW) return false;
+  meta.messageTimes.push(now);
+  return true;
+}
+
+function startMatch(a: ClientSocket, b: ClientSocket) {
+  void (async () => {
+    const [metaA, metaB] = [metadata.get(a), metadata.get(b)];
+    if (!metaA || !metaB || a.readyState !== WebSocket.OPEN || b.readyState !== WebSocket.OPEN) return;
+    try {
+      const core = await loadServerGameCore();
+      if (a.readyState !== WebSocket.OPEN || b.readyState !== WebSocket.OPEN) return;
+      const seed = randomBytes(4).readUInt32BE(0);
+      const engine = new core.MemoryGame(seed, 6, 2);
+      const id = randomUUID();
+      const match: Match = { id, engine, players: [a, b], timer: null };
+      matches.set(id, match);
+      metaA.queued = false; metaA.matchId = id; metaA.seat = 0;
+      metaB.queued = false; metaB.matchId = id; metaB.seat = 1;
+      send(a, { type: "matched", matchId: id, player: 0, cardCount: engine.getCardCount(), currentPlayer: engine.getCurrentPlayer() });
+      send(b, { type: "matched", matchId: id, player: 1, cardCount: engine.getCardCount(), currentPlayer: engine.getCurrentPlayer() });
+    } catch (error) {
+      removeFromQueue(a);
+      removeFromQueue(b);
+      send(a, { type: "error", message: "対戦エンジンを起動できませんでした。時間をおいて再接続してください。" });
+      send(b, { type: "error", message: "対戦エンジンを起動できませんでした。時間をおいて再接続してください。" });
+      console.error("[memory-matchmaking] failed to start match", error);
+    }
+  })();
+}
+
+function enqueue(socket: ClientSocket) {
+  const meta = metadata.get(socket);
+  if (!meta || socket.readyState !== WebSocket.OPEN || meta.matchId) return;
+  if (meta.queued) {
+    send(socket, { type: "queue-status", status: "searching", position: 1 });
+    return;
+  }
+
+  while (waiting.length > 0) {
+    const opponent = waiting.shift()!;
+    const opponentMeta = metadata.get(opponent);
+    if (!opponentMeta || !opponentMeta.queued || opponent.readyState !== WebSocket.OPEN) continue;
+    opponentMeta.queued = false;
+    meta.queued = false;
+    startMatch(opponent, socket);
+    return;
+  }
+
+  meta.queued = true;
+  waiting.push(socket);
+  send(socket, { type: "queue-status", status: "searching", position: 1 });
+}
+
+function handleMove(socket: ClientSocket, index: unknown) {
+  const meta = metadata.get(socket);
+  if (!meta?.matchId || meta.seat === null) return;
+  const match = matches.get(meta.matchId);
+  if (!match || !Number.isInteger(index) || (index as number) < 0 || (index as number) >= match.engine.getCardCount()) {
+    send(socket, { type: "move-rejected", reason: "invalid-move" });
+    return;
+  }
+  if (match.engine.getCurrentPlayer() !== meta.seat || match.engine.isWaitingResolution()) {
+    send(socket, { type: "move-rejected", reason: "not-your-turn" });
+    return;
+  }
+
+  const firstIndex = match.engine.getFirstOpenCard();
+  const outcome = match.engine.choose(meta.seat, index as number);
+  if (outcome < 0) {
+    send(socket, { type: "move-rejected", reason: "card-unavailable" });
+    return;
+  }
+
+  broadcast(match, {
+    type: "reveal",
+    player: meta.seat,
+    index,
+    faceId: match.engine.getCard(index as number),
+    outcome,
+  });
+
+  if (outcome === 2 || outcome === 4) {
+    broadcast(match, {
+      type: "pair-found",
+      player: meta.seat,
+      indices: [firstIndex, index],
+      matchedPairs: match.engine.getMatchedPairs(),
+      turns: match.engine.getTurns(),
+    });
+    if (outcome === 4 || match.engine.isComplete()) {
+      finishMatch(match, "completed");
+    } else {
+      broadcast(match, { type: "turn", player: match.engine.getCurrentPlayer() });
+    }
+    return;
+  }
+
+  if (outcome === 3) {
+    broadcast(match, { type: "pair-missed", indices: [firstIndex, index], turns: match.engine.getTurns() });
+    match.timer = setTimeout(() => {
+      if (!matches.has(match.id)) return;
+      match.engine.resolve();
+      broadcast(match, { type: "hide", indices: [firstIndex, index] });
+      broadcast(match, { type: "turn", player: match.engine.getCurrentPlayer() });
+      match.timer = null;
+    }, MISMATCH_REVEAL_MS);
+  }
+}
+
+export function attachMemoryMatchmaking(server: Server) {
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 1024, perMessageDeflate: false });
+
+  server.on("upgrade", (request, socket, head) => {
+    let pathname = "";
+    try {
+      pathname = new URL(request.url ?? "/", "http://localhost").pathname;
+    } catch {
+      socket.destroy();
+      return;
+    }
+    if (pathname !== ENDPOINT) return;
+    if (!allowOrigin(request)) {
+      socket.write("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
+      socket.destroy();
+      return;
+    }
+    wss.handleUpgrade(request, socket, head, upgraded => {
+      wss.emit("connection", upgraded, request);
+    });
+  });
+
+  wss.on("connection", (rawSocket) => {
+    const socket = rawSocket as ClientSocket;
+    const meta: ClientMeta = {
+      id: randomUUID(),
+      queued: false,
+      matchId: null,
+      seat: null,
+      messageTimes: [],
+    };
+    metadata.set(socket, meta);
+    socket.kgpMeta = meta;
+    send(socket, { type: "connected", clientId: meta.id });
+
+    socket.on("message", raw => {
+      if (!canSendMessage(meta)) {
+        send(socket, { type: "error", message: "操作が多すぎます。少し待ってから再度お試しください。" });
+        return;
+      }
+      if (raw.byteLength > 768) return;
+      let message: { type?: unknown; index?: unknown };
+      try {
+        message = JSON.parse(raw.toString());
+      } catch {
+        send(socket, { type: "error", message: "メッセージを読み取れませんでした。" });
+        return;
+      }
+
+      switch (message.type) {
+        case "queue":
+          enqueue(socket);
+          break;
+        case "cancel":
+          if (meta.matchId) {
+            send(socket, { type: "error", message: "対戦中はキャンセルできません。" });
+            break;
+          }
+          removeFromQueue(socket);
+          send(socket, { type: "queue-status", status: "cancelled" });
+          break;
+        case "move":
+          handleMove(socket, message.index);
+          break;
+        case "ping":
+          send(socket, { type: "pong" });
+          break;
+        default:
+          send(socket, { type: "error", message: "未対応の操作です。" });
+      }
+    });
+
+    socket.on("close", () => {
+      removeFromQueue(socket);
+      if (meta.matchId) {
+        const match = matches.get(meta.matchId);
+        if (match) {
+          const opponent = match.players[1 - (meta.seat ?? 0)];
+          send(opponent, { type: "opponent-left" });
+          clearMatch(match);
+        }
+      }
+    });
+
+    socket.on("error", error => {
+      console.warn("[memory-matchmaking] socket error", error.message);
+    });
+  });
+
+  return wss;
+}
