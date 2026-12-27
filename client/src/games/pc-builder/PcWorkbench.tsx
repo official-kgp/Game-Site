@@ -110,7 +110,7 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, v
     if (!host) return;
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true });
     } catch {
       host.dataset.error = "WebGLを利用できません";
       return;
