@@ -349,7 +349,7 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, v
     controls.maxPolarAngle = Math.PI * 0.48;
 
     const ray = createPointerRaycaster(camera, renderer.domElement);
-    let drag: { object: THREE.Group; kind: HitKind; offset: THREE.Vector3; target: THREE.Vector3; origin: THREE.Vector3 } | null = null;
+    let drag: { object: THREE.Group; kind: HitKind; offset: THREE.Vector3; target: THREE.Vector3; origin: THREE.Vector3; plane: THREE.Plane } | null = null;
     let lastPhase = propsRef.current.phase;
     let highestStage = -1;
     let cpuCoverRemoved = false;
@@ -590,7 +590,8 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, v
       if (current === "psu-cables" && psuCablesConnected[Number(record.kind.slice(-1))]) return;
       if (current === "component-cables" && componentCablesConnected[Number(record.kind.slice(-1))]) return;
 
-      const worldPoint = pointerOnBoardPlane(event);
+      const dragPlane = getPlane();
+      const worldPoint = ray.raycaster.ray.intersectPlane(dragPlane, new THREE.Vector3());
       if (!worldPoint) return;
       const localPoint = object.parent ? object.parent.worldToLocal(worldPoint.clone()) : worldPoint;
       const offset = object.position.clone().sub(localPoint);
@@ -607,14 +608,15 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, v
       else if (record.kind === "gpu") target.set(-0.02, 0.28, -0.78);
       else if (record.kind.startsWith("component-cable-")) target.copy(componentCableTargets[Number(record.kind.slice(-1))]);
       else if (record.kind === "cpu") target.set(-0.1, 0.54, 0.38);
-      drag = { object, kind: record.kind, offset, target, origin: object.position.clone() };
+      drag = { object, kind: record.kind, offset, target, origin: object.position.clone(), plane: dragPlane };
       controls.enabled = false;
       renderer.domElement.setPointerCapture(event.pointerId);
     };
 
     const pointerMove = (event: PointerEvent) => {
       if (!drag) return;
-      const worldPoint = pointerOnBoardPlane(event);
+      ray.update(event);
+      const worldPoint = ray.raycaster.ray.intersectPlane(drag.plane, new THREE.Vector3());
       if (!worldPoint || !drag.object.parent) return;
       const localPoint = drag.object.parent.worldToLocal(worldPoint.clone());
       drag.object.position.copy(localPoint.add(drag.offset));
