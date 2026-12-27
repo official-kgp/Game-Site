@@ -220,26 +220,44 @@ export default function HoloXFukuwarai() {
     setSharing(true);
     setError("");
     setShareMessage("");
-    const canShareFiles = typeof navigator.share === "function"
-      && navigator.canShare?.({ files: [new File([], "holox-fukuwarai.png", { type: "image/png" })] }) === true;
-    const shareWindow = canShareFiles ? null : window.open("about:blank", "_blank");
+    const shareWindow = window.open("about:blank", "_blank");
     if (shareWindow) shareWindow.opener = null;
     try {
       const blob = await new Promise<Blob>((resolve, reject) => {
         canvas.toBlob(file => file ? resolve(file) : reject(new Error("共有画像を作成できませんでした。")), "image/png");
       });
       const file = new File([blob], "holox-fukuwarai.png", { type: "image/png" });
-      const text = "HoloX福笑いに挑戦！";
-      if (canShareFiles && navigator.share) {
+      const text = [
+        "holoXの福笑いをやってみたよ！",
+        "",
+        "みんなも作って遊ぼう！",
+        "https://game.official-kgp.com/holox-fukuwarai",
+        "",
+        "#かざま隊の集いの場 #2027年",
+      ].join("\n");
+
+      if (typeof navigator.share === "function" && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })) {
         shareWindow?.close();
-        await navigator.share({ files: [file], title: "HoloX 福笑い", text });
-      } else {
-        downloadImage();
-        if (shareWindow) {
-          shareWindow.location.href = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(window.location.origin + "/holox-fukuwarai")}`;
-        }
-        setShareMessage("画像を保存しました。Xの投稿画面で画像を添付してください。");
+        await navigator.share({ files: [file], title: "holoXの福笑い", text });
+        setShareMessage("共有メニューからXを選択して投稿してください。");
+        return;
       }
+
+      let copied = false;
+      try {
+        if (navigator.clipboard?.write && typeof ClipboardItem !== "undefined") {
+          await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+          copied = true;
+        }
+      } catch {
+        copied = false;
+      }
+      const intent = "https://x.com/intent/post?text=" + encodeURIComponent(text);
+      if (shareWindow) shareWindow.location.href = intent;
+      else window.location.assign(intent);
+      setShareMessage(copied
+        ? "Xの投稿画面を開きました。画像はコピー済みです。投稿欄に貼り付けてください。"
+        : "Xの投稿画面を開きました。このブラウザでは画像の自動添付に対応していないため、画像はX側で選択してください。");
     } catch (shareError) {
       shareWindow?.close();
       if (shareError instanceof Error && shareError.name === "AbortError") return;
