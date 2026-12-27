@@ -7,7 +7,8 @@ import { createCpuSocket } from "./CpuSocket";
 import { cpuDropPosition, createPointerRaycaster } from "./PcInteraction";
 import { getCpu, getMotherboard, type CpuId, type MotherboardId } from "./hardwareCatalog";
 
-export type AssemblyPhase = "board-selected" | "cpu-selected" | "socket-opening" | "cpu-placement" | "cpu-placed-open" | "socket-closing" | "cpu-installed";
+export type AssemblyPhase = "board-selected" | "cpu-selected" | "socket-opening" | "cpu-placement" | "cpu-placed-open" | "socket-closing" | "cpu-installed" | "memory-installed" | "ssd-installed" | "case-ready" | "board-mounted" | "cooler-installed" | "fans-installed" | "psu-installed" | "power-connected" | "gpu-installed" | "all-cables-connected" | "complete";
+const PHASES: AssemblyPhase[] = ["board-selected","cpu-selected","socket-opening","cpu-placement","cpu-placed-open","socket-closing","cpu-installed","memory-installed","ssd-installed","case-ready","board-mounted","cooler-installed","fans-installed","psu-installed","power-connected","gpu-installed","all-cables-connected","complete"];
 
 interface Props {
   motherboardId: MotherboardId;
@@ -63,6 +64,27 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, onLever, onCp
     socket.group.position.set(-0.1, 0.16, 0.38);
     board.add(socket.group);
 
+    const addPart = (parent: THREE.Group, size: [number,number,number], position: [number,number,number], color: string) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), new THREE.MeshStandardMaterial({color,roughness:0.48,metalness:0.45}));
+      mesh.position.set(...position); mesh.castShadow=true; mesh.receiveShadow=true; parent.add(mesh); return mesh;
+    };
+    const ramGroup=new THREE.Group(); board.add(ramGroup);
+    for(const x of [1.18,1.5]) { addPart(ramGroup,[0.095,0.72,0.12],[x,0.52,-0.08],"#252c32"); addPart(ramGroup,[0.07,0.06,0.125],[x,0.91,-0.08],"#b8c1c5"); }
+    const ssdGroup=new THREE.Group(); board.add(ssdGroup); addPart(ssdGroup,[0.78,0.055,0.12],[-0.22,0.27,-0.2],"#252c32");
+    const coolerGroup=new THREE.Group(); board.add(coolerGroup); addPart(coolerGroup,[0.9,0.28,0.9],[-0.1,0.82,0.38],"#747e82");
+    const fanGroup=new THREE.Group(); board.add(fanGroup);
+    for(const z of [-0.85,-0.25]) addPart(fanGroup,[0.12,0.82,0.82],[-1.15,0.72,z],"#252c32");
+    const psuGroup=new THREE.Group(); board.add(psuGroup); addPart(psuGroup,[0.72,0.42,0.72],[1.15,0.38,0.9],"#252c32");
+    const gpuGroup=new THREE.Group(); board.add(gpuGroup); addPart(gpuGroup,[2.35,0.3,0.72],[-0.02,0.48,-0.78],"#303940");
+    const cableGroup=new THREE.Group(); board.add(cableGroup);
+    const cableMaterial=new THREE.MeshStandardMaterial({color:"#202326",roughness:0.7});
+    const routes=[[[1.48,0.32,0.92],[1.7,0.65,0.55],[1.35,0.75,0.1]], [[-1.25,0.28,1],[-1.45,0.65,0.7],[-0.8,0.7,0.45]], [[-0.02,0.7,-0.78],[0.4,0.85,-0.5],[0.9,0.65,0.3]]];
+    for(const points of routes){const curve=new THREE.CatmullRomCurve3(points.map(point=>new THREE.Vector3(point[0],point[1],point[2])));cableGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve,24,0.025,8,false),cableMaterial));}
+    const tieGroup=new THREE.Group(); board.add(tieGroup);
+    for(const z of [0.18,0.52]){const tie=new THREE.Mesh(new THREE.TorusGeometry(0.12,0.018,8,24),new THREE.MeshStandardMaterial({color:"#647078"}));tie.position.set(1.2,0.73,z);tieGroup.add(tie);}
+    const caseGroup=new THREE.Group();
+    const caseShell=new THREE.Mesh(new THREE.BoxGeometry(3.8,2.7,2.95),new THREE.MeshStandardMaterial({color:"#58636a",transparent:true,opacity:0.16,metalness:0.5,roughness:0.4}));
+    caseShell.position.set(0,1.15,0);caseGroup.add(caseShell);scene.add(caseGroup);
     let cpu: THREE.Group | null = null;
     const makeSelectedCpu = () => {
       if (cpu) {
@@ -145,6 +167,16 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, onLever, onCp
       const delta = Math.min((time - (lastTime || time)) / 1000, 0.05);
       lastTime = time;
       const current = propsRef.current.phase;
+      const stageIndex=PHASES.indexOf(current);
+      ramGroup.visible=stageIndex>=PHASES.indexOf("memory-installed");
+      ssdGroup.visible=stageIndex>=PHASES.indexOf("ssd-installed");
+      caseGroup.visible=stageIndex>=PHASES.indexOf("case-ready");
+      coolerGroup.visible=stageIndex>=PHASES.indexOf("cooler-installed");
+      fanGroup.visible=stageIndex>=PHASES.indexOf("fans-installed");
+      psuGroup.visible=stageIndex>=PHASES.indexOf("psu-installed");
+      cableGroup.visible=stageIndex>=PHASES.indexOf("power-connected");
+      gpuGroup.visible=stageIndex>=PHASES.indexOf("gpu-installed");
+      tieGroup.visible=stageIndex>=PHASES.indexOf("complete");
       if (current !== lastPhase) {
         if (current === "socket-opening" || current === "socket-closing") leverAnimating = true;
         lastPhase = current;
