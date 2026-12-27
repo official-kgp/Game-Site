@@ -53,7 +53,7 @@ export function createMotherboard(product: MotherboardProduct) {
   // Mounting holes.
   for (const [x, z] of [[-1.48, -1.12], [1.48, -1.12], [-1.48, 1.12], [1.48, 1.12]] as const) {
     const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.025, 20), new THREE.MeshStandardMaterial({ color: "#9da6a1", metalness: 0.7 }));
-    hole.rotation.x = Math.PI / 2; hole.position.set(x, 0.11, z); root.add(hole);
+    hole.position.set(x, 0.11, z); root.add(hole);
   }
   root.userData.kind = "motherboard";
   return root;

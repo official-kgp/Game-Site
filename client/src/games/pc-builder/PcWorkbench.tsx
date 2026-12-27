@@ -73,7 +73,7 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, onLever, onCp
       const id = propsRef.current.cpuId;
       if (!id) return;
       cpu = createCpu(getCpu(id));
-      cpu.position.set(-1.9, 0.48, 0.4);
+      cpu.position.set(-1.9, 0.54, 0.4);
       cpu.rotation.y = -0.18;
       board.add(cpu);
     };
@@ -122,13 +122,13 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, onLever, onCp
       if (position) {
         cpu.position.x = THREE.MathUtils.clamp(position.x, -2.1, 2.1);
         cpu.position.z = THREE.MathUtils.clamp(position.z, -1.6, 1.6);
-        cpu.position.y = 0.49;
+        cpu.position.y = 0.54;
       }
     };
     const pointerUp = () => {
       if (!dragging || !cpu) return;
       dragging = false; controls.enabled = true;
-      const target = new THREE.Vector3(-0.1, 0.49, 0.38);
+      const target = new THREE.Vector3(-0.1, 0.54, 0.38);
       if (cpu.position.distanceTo(target) < 0.82) {
         cpu.position.copy(target);
         cpu.rotation.y = 0;
@@ -158,7 +158,7 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, onLever, onCp
       coverMaterial.opacity = THREE.MathUtils.damp(coverMaterial.opacity, coverTarget, 5, delta);
       socket.protectiveCover.visible = coverMaterial.opacity > 0.025;
       if (cpu && !dragging && current === "cpu-installed") {
-        cpu.position.lerp(new THREE.Vector3(-0.1, 0.49, 0.38), 0.2);
+        cpu.position.lerp(new THREE.Vector3(-0.1, 0.54, 0.38), 0.2);
       }
       if (leverAnimating && Math.abs(socket.lever.rotation.z - leverTarget) < 0.035) {
         leverAnimating = false;
@@ -187,13 +187,6 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, onLever, onCp
     };
   }, [motherboardId]);
 
-  useEffect(() => {
-    // The workbench scene remains mounted; only the selected CPU mesh is replaced.
-    const host = hostRef.current;
-    if (!host) return;
-    // CPU selection is normally made before the workbench is shown. This effect is intentionally
-    // left as a no-op for phase-only renders so Three.js objects are not rebuilt during animation.
-  }, [cpuId]);
 
   return <div className="pc-workbench" ref={hostRef} data-error=""/>;
 }
