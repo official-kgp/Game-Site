@@ -16,11 +16,22 @@ export type AssemblyPhase =
   | "psu-install" | "psu-cables"
   | "case-turn" | "gpu-install" | "component-cables";
 
+interface WorkbenchVisuals {
+  memoryColor: string;
+  ssdColor: string;
+  caseColor: string;
+  coolerColor: string;
+  fanColor: string;
+  psuColor: string;
+  gpuColor: string;
+}
+
 interface Props {
   motherboardId: MotherboardId;
   cpuId: CpuId;
   phase: AssemblyPhase;
   coolerType: "air" | "liquid";
+  visuals: WorkbenchVisuals;
   onPhaseChange: (phase: string) => void;
 }
 
@@ -89,10 +100,10 @@ function clickTarget(parent: THREE.Group, kind: HitKind, position: [number, numb
   return hit;
 }
 
-export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, onPhaseChange }: Props) {
+export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, visuals, onPhaseChange }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const propsRef = useRef({ motherboardId, cpuId, phase, coolerType, onPhaseChange });
-  propsRef.current = { motherboardId, cpuId, phase, coolerType, onPhaseChange };
+  const propsRef = useRef({ motherboardId, cpuId, phase, coolerType, visuals, onPhaseChange });
+  propsRef.current = { motherboardId, cpuId, phase, coolerType, visuals, onPhaseChange };
 
   useEffect(() => {
     const host = hostRef.current;
@@ -162,8 +173,8 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, o
     });
     const ramTargets = [new THREE.Vector3(1.34, 0.25, -0.08), new THREE.Vector3(1.66, 0.25, -0.08)];
     const rams = [
-      partGroup(board, "ram-0", [0.095, 0.72, 0.12], "#252c32", [2.35, 0.48, 0.72], hitTargets),
-      partGroup(board, "ram-1", [0.095, 0.72, 0.12], "#343d45", [2.65, 0.48, 1.15], hitTargets),
+      partGroup(board, "ram-0", [0.095, 0.72, 0.12], propsRef.current.visuals.memoryColor, [2.35, 0.48, 0.72], hitTargets),
+      partGroup(board, "ram-1", [0.095, 0.72, 0.12], propsRef.current.visuals.memoryColor, [2.65, 0.48, 1.15], hitTargets),
     ];
     rams.forEach((ram) => makeBox(ram, [0.07, 0.06, 0.125], [0, 0.39, 0], "#b8c1c5"));
 
@@ -202,19 +213,21 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, o
     });
     const ssdTargets = [new THREE.Vector3(-0.22, 0.22, -0.2), new THREE.Vector3(-0.22, 0.22, -0.48)];
     const ssds = [
-      partGroup(board, "ssd-0", [0.76, 0.055, 0.12], "#263d4d", [2.35, 0.32, -0.55], hitTargets),
-      partGroup(board, "ssd-1", [0.76, 0.055, 0.12], "#34443c", [2.65, 0.32, -0.95], hitTargets),
+      partGroup(board, "ssd-0", [0.76, 0.055, 0.12], propsRef.current.visuals.ssdColor, [2.35, 0.32, -0.55], hitTargets),
+      partGroup(board, "ssd-1", [0.76, 0.055, 0.12], propsRef.current.visuals.ssdColor, [2.65, 0.32, -0.95], hitTargets),
     ];
 
     // Case frame: the open side is visible while the board is being mounted.
     const caseGroup = new THREE.Group();
     caseGroup.position.set(1.35, 0, 0);
     scene.add(caseGroup);
-    makeBox(caseGroup, [4.05, 0.16, 3.15], [0, -0.11, 0], "#4e5960", { metalness: 0.68 });
-    makeBox(caseGroup, [0.13, 2.35, 3.15], [-1.97, 1.02, 0], "#59656c", { opacity: 0.88, metalness: 0.58 });
-    makeBox(caseGroup, [0.13, 2.35, 3.15], [1.97, 1.02, 0], "#59656c", { opacity: 0.88, metalness: 0.58 });
-    makeBox(caseGroup, [4.05, 2.35, 0.13], [0, 1.02, -1.51], "#414b51", { opacity: 0.42, metalness: 0.6 });
-    makeBox(caseGroup, [4.05, 0.13, 0.13], [0, 2.18, 1.51], "#7d888e", { metalness: 0.7 });
+    const caseSurfaces = [
+      makeBox(caseGroup, [4.05, 0.16, 3.15], [0, -0.11, 0], propsRef.current.visuals.caseColor, { metalness: 0.68 }),
+      makeBox(caseGroup, [0.13, 2.35, 3.15], [-1.97, 1.02, 0], propsRef.current.visuals.caseColor, { opacity: 0.88, metalness: 0.58 }),
+      makeBox(caseGroup, [0.13, 2.35, 3.15], [1.97, 1.02, 0], propsRef.current.visuals.caseColor, { opacity: 0.88, metalness: 0.58 }),
+      makeBox(caseGroup, [4.05, 2.35, 0.13], [0, 1.02, -1.51], propsRef.current.visuals.caseColor, { opacity: 0.42, metalness: 0.6 }),
+      makeBox(caseGroup, [4.05, 0.13, 0.13], [0, 2.18, 1.51], propsRef.current.visuals.caseColor, { metalness: 0.7 }),
+    ];
     const caseHandle = clickTarget(caseGroup, "case-turn", [0, 2.1, 1.58], [0.42, 0.16, 0.22], hitTargets);
 
     const boardGrip = clickTarget(board, "board-grip", [0, 0.32, 0], [3.1, 0.05, 2.45], hitTargets);
@@ -231,11 +244,13 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, o
     });
 
     // CPU cooling: air tower, or the radiator first and pump block second for liquid cooling.
-    const cooler = partGroup(board, "cooler", [0.83, 0.62, 0.83], "#737e83", [2.55, 0.72, 0.45], hitTargets);
+    const cooler = partGroup(board, "cooler", [0.83, 0.62, 0.83], propsRef.current.visuals.coolerColor, [2.55, 0.72, 0.45], hitTargets);
+    const coolerFins = new THREE.Group();
+    cooler.add(coolerFins);
     for (let index = 0; index < 3; index++) {
-      makeBox(cooler, [0.86, 0.045, 0.86], [0, -0.2 + index * 0.18, 0], "#aeb8bb", { metalness: 0.76 });
+      makeBox(coolerFins, [0.86, 0.045, 0.86], [0, -0.2 + index * 0.18, 0], "#aeb8bb", { metalness: 0.76 });
     }
-    const radiator = partGroup(board, "radiator", [1.05, 0.16, 0.5], "#353d43", [2.7, 0.48, -1.25], hitTargets);
+    const radiator = partGroup(board, "radiator", [1.05, 0.16, 0.5], propsRef.current.visuals.coolerColor, [2.7, 0.48, -1.25], hitTargets);
     const coolerScrewPoints: [number, number, number][] = [
       [-0.42, 0.91, 0.06], [0.22, 0.91, 0.06], [-0.42, 0.91, 0.7], [0.22, 0.91, 0.7],
     ];
@@ -248,8 +263,8 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, o
 
     // Two case fans, a modular PSU and the PSU-side cable plugs.
     const fans = [
-      partGroup(board, "fan-0", [0.16, 0.82, 0.82], "#252c31", [2.7, 0.72, -0.8], hitTargets),
-      partGroup(board, "fan-1", [0.16, 0.82, 0.82], "#343d42", [2.7, 0.72, -1.65], hitTargets),
+      partGroup(board, "fan-0", [0.16, 0.82, 0.82], propsRef.current.visuals.fanColor, [2.7, 0.72, -0.8], hitTargets),
+      partGroup(board, "fan-1", [0.16, 0.82, 0.82], propsRef.current.visuals.fanColor, [2.7, 0.72, -1.65], hitTargets),
     ];
     fans.forEach((fan) => {
       const hub = makeBox(fan, [0.08, 0.28, 0.28], [0.1, 0, 0], "#879197", { metalness: 0.75 });
@@ -257,7 +272,7 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, o
     });
     const fanTargets = [new THREE.Vector3(-1.58, 0.72, -0.88), new THREE.Vector3(-1.58, 0.72, -0.05)];
 
-    const psu = partGroup(board, "psu", [0.78, 0.48, 0.78], "#252b30", [2.8, 0.42, 1.15], hitTargets);
+    const psu = partGroup(board, "psu", [0.78, 0.48, 0.78], propsRef.current.visuals.psuColor, [2.8, 0.42, 1.15], hitTargets);
     makeBox(psu, [0.22, 0.3, 0.55], [-0.42, 0.04, 0], "#111619", { metalness: 0.55 });
     const psuScrewPoints: [number, number, number][] = [
       [0.85, 0.72, 0.58], [1.55, 0.72, 0.58], [0.85, 0.72, 1.28], [1.55, 0.72, 1.28],
@@ -278,7 +293,7 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, o
     ];
 
     // GPU and four cable ends: 24-pin, CPU EPS, GPU power and fan/cooler header.
-    const gpu = partGroup(board, "gpu", [2.25, 0.28, 0.68], "#343b40", [2.6, 0.52, -0.62], hitTargets);
+    const gpu = partGroup(board, "gpu", [2.25, 0.28, 0.68], propsRef.current.visuals.gpuColor, [2.6, 0.52, -0.62], hitTargets);
     makeBox(gpu, [1.5, 0.04, 0.55], [0, 0.17, 0], "#59636a", { metalness: 0.62 });
     const gpuRetainer = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.025, 12), new THREE.MeshStandardMaterial({ color: "#c3cbcb", metalness: 0.9 }));
     gpuRetainer.position.set(-1.15, 0.55, -0.78);
@@ -329,6 +344,7 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, o
     let drag: { object: THREE.Group; kind: HitKind; offset: THREE.Vector3; target: THREE.Vector3 } | null = null;
     let lastPhase = propsRef.current.phase;
     let highestStage = -1;
+    let lastVisualSignature = "";
     let ramLocksOpened = [false, false];
     let ramPlaced = [false, false];
     let ssdScrewsRemoved = [false, false, false, false];
@@ -623,6 +639,27 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, o
       const index = phaseIndex[current] ?? -1;
       highestStage = Math.max(highestStage, index);
       const show = (minimum: number) => highestStage >= minimum;
+      const v = propsRef.current.visuals;
+      const visualSignature = Object.values(v).join("|");
+      if (visualSignature !== lastVisualSignature) {
+        const tintFirstMesh = (group: THREE.Group, color: string) => {
+          const mesh = group.children.find((child): child is THREE.Mesh =>
+            child instanceof THREE.Mesh && child.material instanceof THREE.MeshStandardMaterial
+          );
+          if (mesh && mesh.material instanceof THREE.MeshStandardMaterial) mesh.material.color.set(color);
+        };
+        rams.forEach((group) => tintFirstMesh(group, v.memoryColor));
+        ssds.forEach((group) => tintFirstMesh(group, v.ssdColor));
+        fans.forEach((group) => tintFirstMesh(group, v.fanColor));
+        tintFirstMesh(cooler, v.coolerColor);
+        tintFirstMesh(radiator, v.coolerColor);
+        tintFirstMesh(psu, v.psuColor);
+        tintFirstMesh(gpu, v.gpuColor);
+        caseSurfaces.forEach((mesh) => {
+          if (mesh.material instanceof THREE.MeshStandardMaterial) mesh.material.color.set(v.caseColor);
+        });
+        lastVisualSignature = visualSignature;
+      }
       const opening = current === "cpu-place" || current === "cpu-close";
       socket.lever.rotation.z = THREE.MathUtils.damp(socket.lever.rotation.z, opening ? -1.18 : 0, 8, delta);
       socket.hingePivot.rotation.x = THREE.MathUtils.damp(socket.hingePivot.rotation.x, opening ? -0.72 : 0, 7, delta);
@@ -641,13 +678,15 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, o
       caseGroup.visible = show(8);
       boardGrip.visible = current === "board-install";
       cooler.visible = show(10);
+      cooler.scale.setScalar(propsRef.current.coolerType === "liquid" ? 0.56 : 1);
+      coolerFins.visible = propsRef.current.coolerType === "air";
       radiator.visible = show(10) && propsRef.current.coolerType === "liquid";
       fans.forEach((fan) => { fan.visible = show(11); });
       psu.visible = show(12);
       psuCables.forEach((cable) => { cable.visible = show(13); });
       gpu.visible = show(15);
       componentCables.forEach((cable) => { cable.visible = show(16); });
-      cableGroup.visible = current === "component-cables" || current === "cable-management" || current === "complete";
+      cableGroup.visible = show(13);
       tieGroup.visible = current === "complete" || current === "cable-management";
       if (current !== lastPhase) {
         if (current === "case-turn") {
