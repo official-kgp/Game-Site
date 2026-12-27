@@ -2794,3 +2794,79 @@
     animation-duration: 1ms !important;
   }
 }
+
+
+/* Portal chrome and hero elements shared by the home page and every game page. */
+.portal-logo-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: inherit;
+}
+
+.portal-hero-visual {
+  min-width: 0;
+  display: grid;
+  align-items: center;
+}
+
+.portal-footer-button {
+  display: flex;
+  align-items: center;
+}
+
+.portal-footer-discord {
+  min-height: 38px;
+  padding: 0 13px;
+  border: 1px solid var(--kgp-line-strong);
+  border-radius: 8px;
+  background: var(--kgp-surface);
+}
+
+.portal-footer-discord:hover {
+  border-color: var(--kgp-pine);
+  background: var(--kgp-pine-soft);
+}
+
+.footer-social {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.footer-social a {
+  font-size: 12px;
+  transition: color .18s ease;
+}
+
+.footer-social a:hover {
+  color: var(--kgp-brass);
+}
+
+@media (max-width: 680px) {
+  .portal-header {
+    height: auto;
+    min-height: 64px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+
+  .portal-header nav {
+    gap: 10px;
+  }
+
+  .portal-header nav a {
+    font-size: 11px;
+  }
+
+  .portal-logo-text strong {
+    font-size: 12px;
+  }
+
+  .portal-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
