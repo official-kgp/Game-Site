@@ -25,7 +25,7 @@ interface Props {
 }
 
 type HitKind =
-  | "socket-lever" | "board-grip" | "case-turn"
+  | "socket-lever" | "cpu" | "board-grip" | "case-turn"
   | "ram-lock-0" | "ram-lock-1" | "ram-0" | "ram-1"
   | "ssd-screw-0" | "ssd-screw-1" | "ssd-screw-2" | "ssd-screw-3"
   | "ssd-cover-0" | "ssd-cover-1" | "ssd-film-0" | "ssd-film-1" | "ssd-0" | "ssd-1"
@@ -145,6 +145,7 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, o
     cpu.position.set(-1.9, 0.54, 0.4);
     cpu.rotation.y = -0.18;
     board.add(cpu);
+    clickTarget(cpu, "cpu", [0, 0, 0], [0.85, 0.2, 0.85], hitTargets);
 
     // The four DIMM latches must be opened at the recommended A2/B2 slots before insertion.
     const ramLocks: THREE.Group[] = [];
@@ -278,6 +279,10 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, o
     // GPU and four cable ends: 24-pin, CPU EPS, GPU power and fan/cooler header.
     const gpu = partGroup(board, "gpu", [2.25, 0.28, 0.68], "#343b40", [2.6, 0.52, -0.62], hitTargets);
     makeBox(gpu, [1.5, 0.04, 0.55], [0, 0.17, 0], "#59636a", { metalness: 0.62 });
+    const gpuRetainer = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.025, 12), new THREE.MeshStandardMaterial({ color: "#c3cbcb", metalness: 0.9 }));
+    gpuRetainer.position.set(-1.15, 0.55, -0.78);
+    board.add(gpuRetainer);
+    clickTarget(board, "gpu-screw", [-1.15, 0.55, -0.78], [0.17, 0.12, 0.17], hitTargets);
     const componentCableTargets = [
       new THREE.Vector3(1.45, 0.28, 0.92),
       new THREE.Vector3(-1.25, 0.26, 1.0),
@@ -626,7 +631,7 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, o
       });
       rams.forEach((ram, idx) => { ram.visible = show(3) && !ramPlaced[idx]; });
       ramLocks.forEach((lock) => { lock.visible = current === "memory-install"; });
-      ssdCovers.forEach((cover, idx) => { cover.visible = show(4) && !ssdCoversClosed[idx]; });
+      ssdCovers.forEach((cover) => { cover.visible = show(4); });
       films.forEach((film, idx) => { film.visible = current === "ssd-film" && !ssdFilmsRemoved[idx]; });
       ssds.forEach((ssd, idx) => { ssd.visible = show(6) && !ssdPlaced[idx]; });
       caseGroup.visible = show(8);
