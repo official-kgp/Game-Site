@@ -152,7 +152,7 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, onLever, onCp
       const opening = current === "socket-opening" || current === "cpu-placement" || current === "cpu-placed-open";
       const leverTarget = opening ? -1.18 : 0;
       socket.lever.rotation.z = THREE.MathUtils.damp(socket.lever.rotation.z, leverTarget, 8, delta);
-      socket.loadPlate.rotation.x = THREE.MathUtils.damp(socket.loadPlate.rotation.x, opening ? -0.72 : 0, 7, delta);
+      socket.hingePivot.rotation.x = THREE.MathUtils.damp(socket.hingePivot.rotation.x, opening ? -0.72 : 0, 7, delta);
       const coverTarget = current === "socket-closing" || current === "cpu-installed" ? 0 : 0.92;
       const coverMaterial = socket.protectiveCover.material as THREE.MeshStandardMaterial;
       coverMaterial.opacity = THREE.MathUtils.damp(coverMaterial.opacity, coverTarget, 5, delta);
@@ -160,7 +160,7 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, onLever, onCp
       if (cpu && !dragging && current === "cpu-installed") {
         cpu.position.lerp(new THREE.Vector3(-0.1, 0.54, 0.38), 0.2);
       }
-      if (leverAnimating && Math.abs(socket.lever.rotation.z - leverTarget) < 0.035) {
+      if (leverAnimating && Math.abs(socket.lever.rotation.z - leverTarget) < 0.035 && Math.abs(socket.hingePivot.rotation.x - (opening ? -0.72 : 0)) < 0.035) {
         leverAnimating = false;
         if (current === "socket-opening") propsRef.current.onAnimationComplete("cpu-placement");
         if (current === "socket-closing") propsRef.current.onAnimationComplete("cpu-installed");
