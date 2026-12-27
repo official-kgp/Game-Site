@@ -142,6 +142,9 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, v
     scene.add(table);
 
     const hitTargets: HitTarget[] = [];
+    const visibleScrews: Record<"ssd" | "board" | "cooler" | "psu" | "gpu", THREE.Mesh[]> = {
+      ssd: [], board: [], cooler: [], psu: [], gpu: [],
+    };
     const motherboard = getMotherboard(propsRef.current.motherboardId);
     const board = createMotherboard(motherboard);
     board.position.set(-1.28, 0, 0);
@@ -197,6 +200,7 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, v
       screw.rotation.x = Math.PI / 2;
       screw.position.set(...position);
       board.add(screw);
+      visibleScrews.ssd.push(screw);
       clickTarget(board, ("ssd-screw-" + index) as HitKind, [position[0], position[1], position[2]], [0.14, 0.14, 0.14], hitTargets);
     });
     const films = [
@@ -240,6 +244,7 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, v
       const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.035, 16), new THREE.MeshStandardMaterial({ color: "#b8c1c4", metalness: 0.9 }));
       screw.position.set(...position);
       board.add(screw);
+      visibleScrews.board.push(screw);
       clickTarget(board, ("board-screw-" + index) as HitKind, position, [0.16, 0.12, 0.16], hitTargets);
     });
 
@@ -258,6 +263,7 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, v
       const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.025, 12), new THREE.MeshStandardMaterial({ color: "#c6cccd", metalness: 0.88 }));
       screw.position.set(...position);
       board.add(screw);
+      visibleScrews.cooler.push(screw);
       clickTarget(board, ("cooler-screw-" + index) as HitKind, position, [0.13, 0.12, 0.13], hitTargets);
     });
 
@@ -281,6 +287,7 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, v
       const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.025, 12), new THREE.MeshStandardMaterial({ color: "#aeb8bb", metalness: 0.9 }));
       screw.position.set(...position);
       board.add(screw);
+      visibleScrews.psu.push(screw);
       clickTarget(board, ("psu-screw-" + index) as HitKind, position, [0.13, 0.12, 0.13], hitTargets);
     });
     const psuCableTargets = [
@@ -298,6 +305,7 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, v
     const gpuRetainer = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.025, 12), new THREE.MeshStandardMaterial({ color: "#c3cbcb", metalness: 0.9 }));
     gpuRetainer.position.set(-1.15, 0.55, -0.78);
     board.add(gpuRetainer);
+    visibleScrews.gpu.push(gpuRetainer);
     clickTarget(board, "gpu-screw", [-1.15, 0.55, -0.78], [0.17, 0.12, 0.17], hitTargets);
     const componentCableTargets = [
       new THREE.Vector3(1.45, 0.28, 0.92),
@@ -344,6 +352,7 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, v
     let drag: { object: THREE.Group; kind: HitKind; offset: THREE.Vector3; target: THREE.Vector3 } | null = null;
     let lastPhase = propsRef.current.phase;
     let highestStage = -1;
+    let cpuCoverRemoved = false;
     let lastVisualSignature = "";
     let ramLocksOpened = [false, false];
     let ramPlaced = [false, false];
@@ -389,10 +398,17 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, v
     };
     const near = (object: THREE.Object3D, target: THREE.Vector3, distance = 0.52) => object.position.distanceTo(target) <= distance;
     const updateScrew = (kind: HitKind) => {
-      const hit = hitTargets.find((item) => item.kind === kind);
-      if (hit) {
-        hit.mesh.rotation.y += 0.45;
-        hit.mesh.scale.setScalar(0.7);
+      const category = kind.startsWith("ssd-screw-") ? "ssd"
+        : kind.startsWith("board-screw-") ? "board"
+        : kind.startsWith("cooler-screw-") ? "cooler"
+        : kind.startsWith("psu-screw-") ? "psu"
+        : kind === "gpu-screw" ? "gpu" : null;
+      if (!category) return;
+      const index = category === "gpu" ? 0 : Number(kind.slice(-1));
+      const screw = visibleScrews[category][index];
+      if (screw) {
+        screw.rotation.y += 0.85;
+        screw.scale.setScalar(0.72);
       }
     };
     const onClickTarget = (kind: HitKind) => {
@@ -402,6 +418,7 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, v
         return;
       }
       if (kind === "socket-lever" && current === "cpu-close") {
+        cpuCoverRemoved = true;
         propsRef.current.onPhaseChange("select-memory");
         return;
       }
@@ -586,7 +603,7 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, v
       else if (record.kind.startsWith("fan-")) target.copy(fanTargets[Number(record.kind.slice(-1))]);
       else if (record.kind === "psu") target.set(1.2, 0.42, 0.95);
       else if (record.kind.startsWith("psu-cable-")) target.copy(psuCableTargets[Number(record.kind.slice(-1))]);
-      else if (record.kind === "gpu") target.set(-0.02, 0.52, -0.78);
+      else if (record.kind === "gpu") target.set(-0.02, 0.28, -0.78);
       else if (record.kind.startsWith("component-cable-")) target.copy(componentCableTargets[Number(record.kind.slice(-1))]);
       else if (record.kind === "cpu") target.set(-0.1, 0.54, 0.38);
       drag = { object, kind: record.kind, offset, target };
@@ -712,7 +729,8 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, v
       socket.lever.rotation.z = THREE.MathUtils.damp(socket.lever.rotation.z, opening ? -1.18 : 0, 8, delta);
       socket.hingePivot.rotation.x = THREE.MathUtils.damp(socket.hingePivot.rotation.x, opening ? -0.72 : 0, 7, delta);
       const coverMaterial = socket.protectiveCover.material as THREE.MeshStandardMaterial;
-      coverMaterial.opacity = THREE.MathUtils.damp(coverMaterial.opacity, opening ? 0 : 0.92, 5, delta);
+      const coverTarget = cpuCoverRemoved || opening ? 0 : 0.92;
+      coverMaterial.opacity = THREE.MathUtils.damp(coverMaterial.opacity, coverTarget, 5, delta);
       socket.protectiveCover.visible = coverMaterial.opacity > 0.025;
 
       ramLocks.forEach((lock, idx) => {
@@ -736,6 +754,8 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, v
       componentCables.forEach((cable) => { cable.visible = show(16); });
       cableGroup.visible = show(13);
       tieGroup.visible = current === "complete" || current === "cable-management";
+      const tieScale = current === "complete" ? 1 : current === "cable-management" ? 0.38 : 0;
+      tieGroup.scale.setScalar(THREE.MathUtils.damp(tieGroup.scale.x, tieScale, 5, delta));
       if (current !== lastPhase) {
         if (current === "case-turn") {
           caseGroup.rotation.z = 0;
