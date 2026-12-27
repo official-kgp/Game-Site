@@ -7,7 +7,7 @@ import EmaEditor from "../games/EmaEditor";
 import HoloXFukuwarai from "../games/HoloXFukuwarai";
 import MemoryGame from "../games/MemoryGame";
 import OmikujiGame from "../games/OmikujiGame";
-import PcBuilder from "../games/PcBuilder";
+import PcBuilder from "../games/pc-builder";
 import "../games/arcade.css";
 
 type GameAccent = "bell" | "ema" | "memory" | "omikuji" | "fukuwarai" | "pcbuilder";
