@@ -8,7 +8,7 @@ import { createPointerRaycaster } from "./PcInteraction";
 import { getCpu, getMotherboard, type CpuId, type MotherboardId } from "./hardwareCatalog";
 
 export type AssemblyPhase =
-  | "idle" | "cpu-open" | "cpu-place" | "cpu-close"
+  | "idle" | "complete" | "cpu-open" | "cpu-place" | "cpu-close"
   | "memory-install"
   | "ssd-open" | "ssd-film" | "ssd-install" | "ssd-close"
   | "board-install" | "board-screw"
@@ -474,7 +474,7 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, o
       const record = hitTargets.find((target) => target.mesh === hit);
       if (!record) return;
       const current = propsRef.current.phase;
-      if (current === "idle") return;
+      if (current === "idle" || current === "complete") return;
       if (record.kind === "socket-lever" || record.kind.startsWith("ram-lock-") ||
           record.kind.startsWith("ssd-screw-") || record.kind.startsWith("ssd-cover-") ||
           record.kind.startsWith("board-screw-") || record.kind.startsWith("cooler-screw-") ||
@@ -610,7 +610,7 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, o
     renderer.domElement.addEventListener("pointercancel", pointerUp);
 
     const phaseIndex: Record<string, number> = {
-      "cpu-open": 0, "cpu-place": 1, "cpu-close": 2, "memory-install": 3,
+      "idle": -1, "complete": 18, "cpu-open": 0, "cpu-place": 1, "cpu-close": 2, "memory-install": 3,
       "ssd-open": 4, "ssd-film": 5, "ssd-install": 6, "ssd-close": 7,
       "board-install": 8, "board-screw": 9, "cooler-install": 10, "fan-install": 11,
       "psu-install": 12, "psu-cables": 13, "case-turn": 14, "gpu-install": 15, "component-cables": 16,
