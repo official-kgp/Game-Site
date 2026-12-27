@@ -185,7 +185,7 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, onLever, onCp
       const leverTarget = opening ? -1.18 : 0;
       socket.lever.rotation.z = THREE.MathUtils.damp(socket.lever.rotation.z, leverTarget, 8, delta);
       socket.hingePivot.rotation.x = THREE.MathUtils.damp(socket.hingePivot.rotation.x, opening ? -0.72 : 0, 7, delta);
-      const coverTarget = current === "socket-closing" || current === "cpu-installed" ? 0 : 0.92;
+      const coverTarget = current === "socket-closing" || PHASES.indexOf(current) >= PHASES.indexOf("cpu-installed") ? 0 : 0.92;
       const coverMaterial = socket.protectiveCover.material as THREE.MeshStandardMaterial;
       coverMaterial.opacity = THREE.MathUtils.damp(coverMaterial.opacity, coverTarget, 5, delta);
       socket.protectiveCover.visible = coverMaterial.opacity > 0.025;
