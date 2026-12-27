@@ -349,7 +349,7 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, v
     controls.maxPolarAngle = Math.PI * 0.48;
 
     const ray = createPointerRaycaster(camera, renderer.domElement);
-    let drag: { object: THREE.Group; kind: HitKind; offset: THREE.Vector3; target: THREE.Vector3 } | null = null;
+    let drag: { object: THREE.Group; kind: HitKind; offset: THREE.Vector3; target: THREE.Vector3; origin: THREE.Vector3 } | null = null;
     let lastPhase = propsRef.current.phase;
     let highestStage = -1;
     let cpuCoverRemoved = false;
@@ -606,7 +606,7 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, v
       else if (record.kind === "gpu") target.set(-0.02, 0.28, -0.78);
       else if (record.kind.startsWith("component-cable-")) target.copy(componentCableTargets[Number(record.kind.slice(-1))]);
       else if (record.kind === "cpu") target.set(-0.1, 0.54, 0.38);
-      drag = { object, kind: record.kind, offset, target };
+      drag = { object, kind: record.kind, offset, target, origin: object.position.clone() };
       controls.enabled = false;
       renderer.domElement.setPointerCapture(event.pointerId);
     };
@@ -625,7 +625,10 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, v
       drag = null;
       controls.enabled = true;
       const current = propsRef.current.phase;
-      if (currentDrag.object.position.distanceTo(currentDrag.target) > (currentDrag.kind === "board-grip" ? 0.95 : 0.62)) return;
+      if (currentDrag.object.position.distanceTo(currentDrag.target) > (currentDrag.kind === "board-grip" ? 0.95 : 0.62)) {
+        currentDrag.object.position.copy(currentDrag.origin);
+        return;
+      }
       currentDrag.object.position.copy(currentDrag.target);
 
       if (current === "cpu-place" && currentDrag.kind === "cpu") {
