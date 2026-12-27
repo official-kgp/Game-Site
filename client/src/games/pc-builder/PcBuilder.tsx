@@ -184,7 +184,7 @@ export default function PcBuilder() {
     if (!name || buildParts.length === 0 || shareBusy) return;
     setShareBusy(true);
     setShareNotice("");
-    // Open synchronously from the click handler so the X composer is not blocked as a popup.
+    // Reserve the X tab synchronously in the click handler for browsers that need a fallback.
     const tweetWindow = window.open("about:blank", "_blank");
 
     try {
@@ -223,13 +223,10 @@ export default function PcBuilder() {
       const workbenchCanvas = document.querySelector<HTMLCanvasElement>(".pc-workbench canvas");
       if (workbenchCanvas) {
         try {
-          const preview = new Image();
-          preview.src = workbenchCanvas.toDataURL("image/png");
-          await preview.decode();
-          const scale = Math.min(430 / preview.width, 300 / preview.height);
-          const width = preview.width * scale;
-          const height = preview.height * scale;
-          ctx.drawImage(preview, 80 + (430 - width) / 2, 250 + (300 - height) / 2, width, height);
+          const scale = Math.min(430 / workbenchCanvas.width, 300 / workbenchCanvas.height);
+          const width = workbenchCanvas.width * scale;
+          const height = workbenchCanvas.height * scale;
+          ctx.drawImage(workbenchCanvas, 80 + (430 - width) / 2, 250 + (300 - height) / 2, width, height);
         } catch {
           ctx.fillStyle = "#e9efeb";
           ctx.fillRect(80, 250, 430, 300);
@@ -269,22 +266,26 @@ export default function PcBuilder() {
       ctx.font = "600 20px sans-serif";
       ctx.fillText("game.official-kgp.com/pc-builder", 72, 630);
 
-      const blob = await new Promise<Blob>((resolve, reject) => {
-        canvas.toBlob(
-          (result) => result ? resolve(result) : reject(new Error("画像の書き出しに失敗しました。")),
-          "image/png"
-        );
-      });
+      // Convert the generated canvas to a File synchronously, before invoking
+      // Web Share so the browser's transient user activation is still available.
+      const dataUrl = canvas.toDataURL("image/png");
+      const base64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
+      const binary = atob(base64);
+      const bytes = new Uint8Array(binary.length);
+      for (let index = 0; index < binary.length; index += 1) {
+        bytes[index] = binary.charCodeAt(index);
+      }
+      const blob = new Blob([bytes], { type: "image/png" });
 
       const postText =
-        name + " が組み立てたPC！\\n" +
+        name + " が組み立てたPC！\n" +
         cpu?.name + " / " + gpu?.name + " / " + memory?.capacity + "GB / " +
-        (ssd ? ssd.capacity * (motherboard?.recommendedM2Count ?? 2) : 0) + "TB\\n" +
-        "自分でPCを組み立ててみよう！\\nhttps://game.official-kgp.com/pc-builder";
+        (ssd ? ssd.capacity * (motherboard?.recommendedM2Count ?? 2) : 0) + "TB\n" +
+        "自分でPCを組み立ててみよう！\nhttps://game.official-kgp.com/pc-builder";
       const file = new File([blob], "kgp-pc-build.png", { type: "image/png" });
 
-      // On browsers supporting file sharing, the native share sheet can pass the
-      // generated image and post text to X (when X is an available share target).
+      // Native file sharing can pass the generated image and text to X when X
+      // is available as a share target on the user's device.
       const supportsFileShare =
         typeof navigator.share === "function" &&
         typeof navigator.canShare === "function" &&
@@ -292,11 +293,7 @@ export default function PcBuilder() {
 
       if (supportsFileShare) {
         try {
-          await navigator.share({
-            files: [file],
-            title: title,
-            text: postText,
-          });
+          await navigator.share({ files: [file], title, text: postText });
           tweetWindow?.close();
           setShareNotice("共有メニューを開きました。共有先にXを選ぶと、画像と本文をまとめて投稿できます。");
           setShareOpen(false);
@@ -307,16 +304,14 @@ export default function PcBuilder() {
             setShareNotice("共有をキャンセルしました。");
             return;
           }
-          // If native sharing is unavailable at runtime, continue with clipboard fallback.
+          // Fall through to clipboard + X composer if native sharing fails.
         }
       }
 
       let imageCopied = false;
       try {
         if (navigator.clipboard?.write && typeof ClipboardItem !== "undefined") {
-          await navigator.clipboard.write([
-            new ClipboardItem({ "image/png": blob }),
-          ]);
+          await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
           imageCopied = true;
         }
       } catch {
