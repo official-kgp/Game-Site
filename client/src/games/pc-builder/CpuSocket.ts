@@ -18,6 +18,18 @@ export function createCpuSocket(): CpuSocketParts {
 
   const contactBed = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.035, 0.78), new THREE.MeshStandardMaterial({ color: "#b5a77b", roughness: 0.4, metalness: 0.72 }));
   contactBed.position.y = 0.26; group.add(contactBed);
+  // Simplified LGA contact field: a dense, regular array visible when the load plate opens.
+  const pinMaterial = new THREE.MeshStandardMaterial({ color: "#d8c58b", metalness: 0.86, roughness: 0.24 });
+  const pins = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.009, 0.009, 0.012, 6), pinMaterial, 18 * 18);
+  const pinTransform = new THREE.Object3D();
+  let pinIndex = 0;
+  for (let row = 0; row < 18; row++) for (let col = 0; col < 18; col++) {
+    pinTransform.position.set(-0.34 + col * 0.04, 0.286, -0.34 + row * 0.04);
+    pinTransform.rotation.x = Math.PI / 2;
+    pinTransform.updateMatrix();
+    pins.setMatrixAt(pinIndex++, pinTransform.matrix);
+  }
+  group.add(pins);
 
   // The hinge sits on the far edge of the socket. The plate is offset from
   // this pivot so it swings up around its edge instead of rotating in place.
