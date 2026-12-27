@@ -262,7 +262,7 @@ export default function HoloXFukuwarai() {
       "https://game.official-kgp.com/holox-fukuwarai",
       "",
       "#かざま隊の集いの場 #2027年",
-    ].join("\\n");
+    ].join("\n");
 
     if (typeof navigator.share === "function" && typeof navigator.canShare === "function" && navigator.canShare({ files: [shareFile] })) {
       // navigator.share is invoked directly in this click handler, before any await.
