@@ -2870,3 +2870,29 @@
     flex-direction: column;
   }
 }
+
+
+/* New-year omikuji release overlay */
+.omikuji-release-media {
+  position: relative;
+}
+
+.omikuji-release-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.58);
+  color: #ffffff;
+  text-align: center;
+}
+
+.omikuji-release-overlay strong {
+  font-family: var(--kgp-serif);
+  font-size: clamp(17px, 2vw, 23px);
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: 0.03em;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
