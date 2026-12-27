@@ -39,12 +39,18 @@ export function createMotherboard(product: MotherboardProduct) {
     box(root, [0.025, 0.025, 0.84], [1.18 + i * 0.16, 0.17, -0.08], boardAccent, 0.45);
     for (const z of [-0.53, 0.37]) box(root, [0.09, 0.075, 0.055], [1.18 + i * 0.16, 0.16, z], "#d5d9d7", 0.72);
   }
-  // M.2 connector and mounting points.
-  box(root, [0.2, 0.09, 0.34], [-0.22, 0.12, -0.2], "#111719", 0.5);
-  box(root, [0.16, 0.025, 0.25], [-0.22, 0.17, -0.2], "#c4b77f", 0.8);
-  for (const x of [-0.58, 0.12]) {
-    const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.025, 16), new THREE.MeshStandardMaterial({ color: "#aeb7b8", metalness: 0.85 }));
-    screw.position.set(x, 0.16, -0.2); root.add(screw);
+  // Two M.2 connectors and mounting points. Interactive heatsinks and screws are added by PcWorkbench.
+  for (const z of [-0.2, -0.48]) {
+    box(root, [0.2, 0.09, 0.34], [-0.22, 0.12, z], "#111719", 0.5);
+    box(root, [0.16, 0.025, 0.25], [-0.22, 0.17, z], "#c4b77f", 0.8);
+    for (const x of [-0.58, 0.12]) {
+      const mountingPad = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.024, 0.024, 0.025, 16),
+        new THREE.MeshStandardMaterial({ color: "#b5a77b", metalness: 0.78 }),
+      );
+      mountingPad.position.set(x, 0.16, z);
+      root.add(mountingPad);
+    }
   }
   // PCIe slots and reinforcement.
   box(root, [1.78, 0.08, 0.13], [-0.02, 0.105, -0.78], "#111719", 0.55);
