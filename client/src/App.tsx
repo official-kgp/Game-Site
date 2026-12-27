@@ -7,6 +7,7 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import { loginErrorMessage } from "./const";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Home from "./pages/Home";
+import "./games/arcade.css";
 
 function Router() {
   return <Switch>
