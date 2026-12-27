@@ -1,78 +1,392 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import GameFrame from "../GameFrame";
 import PcWorkbench, { type AssemblyPhase } from "./PcWorkbench";
-import { CPUS, MOTHERBOARDS, type CpuId, type MotherboardId } from "./hardwareCatalog";
+import {
+  CPUS, MOTHERBOARDS, MEMORIES, SSDS, CASES, COOLERS, FANS, PSUS, GPUS,
+  type CpuId, type MotherboardId, type CoolerType,
+} from "./hardwareCatalog";
 import "./pc-builder.css";
 
-type Phase = "select-motherboard" | "select-cpu" | AssemblyPhase;
-const steps: {id:AssemblyPhase;title:string;description:string;action:string}[] = [
-{id:"board-selected",title:"マザーボードを確認",description:"CPUソケット、メモリスロット、M.2、電源端子などの位置を確認します。",action:"CPUの取り付けへ"},
-{id:"cpu-selected",title:"CPUを取り付ける",description:"ソケットレバーを操作してロードプレートを開き、CPUを配置します。",action:""},
-{id:"socket-opening",title:"ソケットを開く",description:"レバーとロードプレートを開いています。",action:""},
-{id:"cpu-placement",title:"CPUを配置",description:"CPUをつかんでソケットの上までドラッグしてください。",action:""},
-{id:"cpu-placed-open",title:"CPUを固定",description:"CPUを配置できました。レバーを戻して固定します。",action:""},
-{id:"socket-closing",title:"CPUを固定中",description:"ロードプレートを閉じ、CPUを固定しています。",action:""},
-{id:"cpu-installed",title:"メモリを取り付ける",description:"DDR5メモリを推奨スロットA2・B2に取り付けます。",action:"メモリを取り付ける"},
-{id:"memory-installed",title:"M.2 SSDを取り付ける",description:"M.2スロットにNVMe SSDを配置して固定します。",action:"SSDを取り付ける"},
-{id:"ssd-installed",title:"ケースを準備",description:"PCケースを作業台に置き、マザーボードの取り付け準備をします。",action:"ケースを準備する"},
-{id:"case-ready",title:"マザーボードを取り付ける",description:"スペーサー位置を確認し、マザーボードを配置してネジで固定します。",action:"マザーボードを固定する"},
-{id:"board-mounted",title:"CPUクーラーを取り付ける",description:"CPUクーラーをCPU上に配置して固定します。",action:"CPUクーラーを取り付ける"},
-{id:"cooler-installed",title:"ケースファンを取り付ける",description:"吸気・排気方向を意識してケースファンを取り付けます。",action:"ファンを取り付ける"},
-{id:"fans-installed",title:"電源ユニットを取り付ける",description:"電源ユニットをケース内に配置して固定します。",action:"電源を取り付ける"},
-{id:"psu-installed",title:"電源ケーブルを接続",description:"24ピンATX、CPU補助電源、ファンなど給電が必要な端子を接続します。",action:"電源ケーブルを接続する"},
-{id:"power-connected",title:"グラフィックボードを取り付ける",description:"ケースを横倒しにしてPCIeスロットへGPUを装着します。",action:"GPUを取り付ける"},
-{id:"gpu-installed",title:"配線を仕上げる",description:"GPU補助電源など、残っている電源ケーブルを接続します。",action:"残りのケーブルを接続する"},
-{id:"all-cables-connected",title:"ケーブルを整理",description:"ケーブルをまとめ、ケース内部の配線を整えます。",action:"ケーブルをまとめる"},
-{id:"complete",title:"組み立て完了",description:"PCの組み立てが完了しました。構成パーツとスペックを確認しましょう。",action:""}
-];
-const next:Partial<Record<AssemblyPhase,AssemblyPhase>>={"board-selected":"cpu-selected","cpu-installed":"memory-installed","memory-installed":"ssd-installed","ssd-installed":"case-ready","case-ready":"board-mounted","board-mounted":"cooler-installed","cooler-installed":"fans-installed","fans-installed":"psu-installed","psu-installed":"power-connected","power-connected":"gpu-installed","gpu-installed":"all-cables-connected","all-cables-connected":"complete"};
+type SelectionPhase =
+  | "select-motherboard" | "select-cpu" | "select-memory" | "select-ssd"
+  | "select-case" | "select-cooler" | "select-fan" | "select-psu" | "select-gpu";
+type Phase = SelectionPhase | AssemblyPhase | "cable-management" | "complete";
 
-export default function PcBuilder(){
- const [mb,setMb]=useState<MotherboardId|null>(null),[cpuId,setCpuId]=useState<CpuId|null>(null),[phase,setPhase]=useState<Phase>("select-motherboard");
- const [shareOpen,setShareOpen]=useState(false),[nickname,setNickname]=useState("");
- const [shareBusy,setShareBusy]=useState(false);
- const nicknameRef=useRef<HTMLInputElement>(null);
- const buildParts = motherboard&&cpu ? [
-  ["マザーボード",motherboard.name],["CPU",cpu.name+" · "+cpu.cores+"コア / "+cpu.threads+"スレッド"],
-  ["メモリ","DDR5 32GB（16GB × 2）"],["ストレージ","M.2 NVMe SSD 1TB"],
-  ["CPUクーラー","デュアルタワー空冷"],["GPU","GeForce RTX 5070 Ti 16GB"],
-  ["電源","850W 80 PLUS Gold"]
- ] as const : [];
- const shareBuild = async () => {
-  if(!nickname.trim() || !motherboard || !cpu) return;
-  setShareBusy(true);
-  try {
-   const canvas=document.createElement("canvas"); canvas.width=1200; canvas.height=675;
-   const ctx=canvas.getContext("2d"); if(!ctx) throw new Error("画像を生成できませんでした");
-   const gradient=ctx.createLinearGradient(0,0,1200,675); gradient.addColorStop(0,"#f5f8f6"); gradient.addColorStop(1,"#dfeae5");
-   ctx.fillStyle=gradient;ctx.fillRect(0,0,1200,675);
-   ctx.fillStyle="#173d31";ctx.font="700 26px sans-serif";ctx.fillText("KGP PC BUILDER  /  MY BUILD",72,72);
-   ctx.fillStyle="#17231e";ctx.font="700 52px sans-serif";ctx.fillText(nickname.trim()+" が組み立てたPC",72,145);
-   ctx.fillStyle="#607269";ctx.font="24px sans-serif";ctx.fillText("自分でパーツを選んで組み立てました。",72,190);
-   ctx.fillStyle="#ffffff";ctx.beginPath();ctx.roundRect(60,230,1080,350,24);ctx.fill();
-   buildParts.forEach((part,index)=>{const col=index<4?0:1;const row=index<4?index:index-4;const x=100+col*520;const y=292+row*68;ctx.fillStyle="#718078";ctx.font="20px sans-serif";ctx.fillText(part[0],x,y);ctx.fillStyle="#17231e";ctx.font="600 23px sans-serif";ctx.fillText(part[1].length>34?part[1].slice(0,32)+"…":part[1],x,y+31);});
-   ctx.fillStyle="#173d31";ctx.font="600 20px sans-serif";ctx.fillText("game.official-kgp.com/pc-builder",72,630);
-   const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error("画像の書き出しに失敗しました")),"image/png"));
-   const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="my-pc-build.png";a.click();URL.revokeObjectURL(url);
-   const postText=nickname.trim()+" が組み立てたPC！\n自分でパーツを選んでPCを組み立ててみよう！\nhttps://game.official-kgp.com/pc-builder";
-   window.open("https://twitter.com/intent/tweet?text="+encodeURIComponent(postText),"_blank","noopener,noreferrer");
-   setShareOpen(false);
-  } catch(error){window.alert(error instanceof Error?error.message:"画像の作成に失敗しました");}
-  finally{setShareBusy(false);}
- };
- const motherboard=MOTHERBOARDS.find(x=>x.id===mb),cpu=CPUS.find(x=>x.id===cpuId);
- const step=phase!=="select-motherboard"&&phase!=="select-cpu"?steps.find(x=>x.id===phase):undefined;
- const advance=()=>{if(phase==="board-selected")setPhase("cpu-selected");else if(next[phase as AssemblyPhase])setPhase(next[phase as AssemblyPhase]!);};
- const reset=()=>{setMb(null);setCpuId(null);setPhase("select-motherboard");};
- return <GameFrame title="自作PCを組み立てよう" kicker="PC BUILDER · ASSEMBLY" description="パーツを選び、順番に取り付けてPCを完成させよう。"><main className="pc-builder-page">
- <header className="pc-builder-intro"><div><span className="pc-builder-step">PC ASSEMBLY</span><h2>{phase==="select-motherboard"?"マザーボードを選ぶ":phase==="select-cpu"?"CPUを選ぶ":step?.title}</h2></div><p>{phase==="select-motherboard"?"最初にマザーボードを選びましょう。":phase==="select-cpu"?"選択したマザーボードに対応するCPUを選びます。":step?.description}</p></header>
- {phase==="select-motherboard"&&<section className="pc-product-grid">{MOTHERBOARDS.map(x=><button className="pc-product-card" key={x.id} onClick={()=>{setMb(x.id);setPhase("select-cpu");}}><span className="pc-product-maker">{x.maker} · {x.chipset}</span><strong>{x.name}</strong><span>{x.description}</span><small>{x.socket} / {x.formFactor} / {x.memory}</small><b>このマザーボードを選択 →</b></button>)}</section>}
- {phase==="select-cpu"&&motherboard&&<section className="pc-selection-panel"><div className="pc-selected-hardware"><span>選択中のマザーボード</span><strong>{motherboard.name}</strong><small>{motherboard.socket} · {motherboard.memory}</small><button onClick={()=>setPhase("select-motherboard")}>変更する</button></div><div className="pc-product-grid">{CPUS.filter(x=>x.socket===motherboard.socket).map(x=><button className="pc-product-card" key={x.id} onClick={()=>{setCpuId(x.id);setPhase("board-selected");}}><span className="pc-product-maker">INTEL · {x.family}</span><strong>{x.name}</strong><span>{x.detail}</span><small>{x.cores}コア / {x.threads}スレッド / 最大{x.maxTurboGHz} GHz</small><b>このCPUを選択 →</b></button>)}</div></section>}
- {motherboard&&cpu&&step&&<section className="pc-assembly-layout"><div className="pc-workbench-panel"><div className="pc-workbench-heading"><span>ASSEMBLY WORKBENCH</span><strong>{motherboard.name}</strong><small>{cpu.name}</small></div><PcWorkbench motherboardId={motherboard.id} cpuId={cpu.id} phase={phase as AssemblyPhase} onLever={()=>{if(phase==="cpu-selected")setPhase("socket-opening");else if(phase==="cpu-placed-open")setPhase("socket-closing");}} onCpuPlaced={()=>setPhase("cpu-placed-open")} onAnimationComplete={setPhase}/><div className="pc-workbench-hint">ドラッグ：CPUを移動 / 空白部分をドラッグ：視点を回転 / ホイール：拡大・縮小</div></div>
- <aside className="pc-instruction-card"><span className="pc-builder-step">ASSEMBLY GUIDE · {steps.findIndex(x=>x.id===phase)+1} / {steps.length}</span><h3>{step.title}</h3><p>{step.description}</p><div className="pc-progress"><i className="done"/><i className={steps.findIndex(x=>x.id===phase)>=6?"done":"active"}/><i className={steps.findIndex(x=>x.id===phase)>=12?"done":""}/><i className={phase==="complete"?"done":""}/></div>
- {step.action&&phase!=="cpu-selected"&&phase!=="cpu-placed-open"&&phase!=="socket-opening"&&phase!=="cpu-placement"&&phase!=="socket-closing"&&<button className="pc-next-button" onClick={advance}>{step.action} →</button>}
- {phase==="cpu-selected"&&<p className="pc-action-note">3D画面のソケットレバーを操作してください。</p>}{phase==="cpu-placed-open"&&<p className="pc-action-note">3D画面のレバーを戻してCPUを固定してください。</p>}
- {phase==="complete"&&<div className="pc-spec-summary"><strong>完成したPCの構成</strong><dl>{buildParts.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl><div className="pc-share-area"><p>完成記念カードを画像にして、Xでシェアできます。</p><button className="pc-next-button" onClick={()=>{setShareOpen(true);setTimeout(()=>nicknameRef.current?.focus(),0);}}>完成したPCをXでシェア</button>{shareOpen&&<div className="pc-share-form"><label htmlFor="pc-builder-nickname">画像に表示するニックネーム（表示名）</label><input ref={nicknameRef} id="pc-builder-nickname" value={nickname} maxLength={24} placeholder="例：Suiten" onChange={e=>setNickname(e.target.value)}/><small>ニックネームは投稿画像にのみ表示します。画像を保存した後、Xの投稿画面が開きます。保存した画像を投稿に添付してください。</small><button className="pc-next-button" disabled={!nickname.trim()||shareBusy} onClick={shareBuild}>{shareBusy?"画像を作成中…":"画像を作成してXを開く"}</button><button className="pc-share-cancel" onClick={()=>setShareOpen(false)}>キャンセル</button></div>}<button className="pc-next-button pc-restart-button" onClick={reset}>もう一度組み立てる</button></div></div>}
- <small>※ パーツ構成は組み立て体験用のサンプルです。3Dモデルは製品構造を参考にした概略表現です。</small></aside></section>}
- </main></GameFrame>;
+interface BuildSelection {
+  motherboardId: MotherboardId | null;
+  cpuId: CpuId | null;
+  memoryId: string | null;
+  ssdId: string | null;
+  caseId: string | null;
+  coolerId: string | null;
+  fanId: string | null;
+  psuId: string | null;
+  gpuId: string | null;
+}
+
+interface Choice {
+  id: string;
+  maker: string;
+  name: string;
+  description: string;
+  detail: string;
+}
+
+const FLOW_ORDER: Phase[] = [
+  "select-motherboard", "select-cpu", "cpu-open", "cpu-place", "cpu-close",
+  "select-memory", "memory-install", "select-ssd", "ssd-open", "ssd-film", "ssd-install", "ssd-close",
+  "select-case", "board-install", "board-screw", "select-cooler", "cooler-install",
+  "select-fan", "fan-install", "select-psu", "psu-install", "psu-cables",
+  "select-gpu", "case-turn", "gpu-install", "component-cables", "cable-management", "complete",
+];
+
+const INFO: Record<Phase, { title: string; description: string }> = {
+  "select-motherboard": { title: "マザーボードを選ぶ", description: "最初にマザーボードを選びます。選んだ基板の規格を基準に、後続パーツの取り付け位置を決めます。" },
+  "select-cpu": { title: "CPUを選ぶ", description: "選択したマザーボードのCPUソケットに対応するCPUを選びます。" },
+  "cpu-open": { title: "CPUソケットを開く", description: "ソケットのレバーをクリックしてロックを解除し、ロードプレートを開きます。" },
+  "cpu-place": { title: "CPUを配置する", description: "CPUの向きを確認し、ソケットの切り欠きに合わせてドラッグします。" },
+  "cpu-close": { title: "CPUを固定する", description: "ロードプレートを戻し、レバーを操作してCPUを固定します。" },
+  "select-memory": { title: "メモリを選ぶ", description: "メモリキットを選びます。選択したマザーボードの推奨スロットに2枚取り付けます。" },
+  "memory-install": { title: "メモリを取り付ける", description: "A2・B2スロットのラッチを開いてから、メモリを1枚ずつドラッグして差し込みます。" },
+  "select-ssd": { title: "SSDを選ぶ", description: "M.2 NVMe SSDを選びます。今回はマザーボードの推奨装着数に合わせて2基取り付けます。" },
+  "ssd-open": { title: "M.2ヒートシンクを開く", description: "ヒートシンクの固定ネジを4か所外し、2枚のカバーをタップして開きます。" },
+  "ssd-film": { title: "サーマルパッドのフィルムを剥がす", description: "2枚のヒートシンクに付いた保護フィルムを、それぞれドラッグして剥がします。" },
+  "ssd-install": { title: "SSDを差し込む", description: "SSDを対応するM.2スロットへドラッグして差し込みます。2基とも取り付けます。" },
+  "ssd-close": { title: "ヒートシンクを戻す", description: "2枚のカバーを閉じ、固定ネジを4か所締め直します。" },
+  "select-case": { title: "PCケースを選ぶ", description: "ATXマザーボードに対応したケースを選びます。" },
+  "board-install": { title: "マザーボードをケースに配置する", description: "マザーボードをケース内のスペーサー位置に合わせてドラッグします。" },
+  "board-screw": { title: "マザーボードをネジで固定する", description: "基板のネジ穴を合わせ、四隅のネジをクリックして固定します。" },
+  "select-cooler": { title: "CPUクーラーを選ぶ", description: "空冷か水冷を選び、取り付けるCPUクーラーを決めます。" },
+  "cooler-install": { title: "CPUクーラーを取り付ける", description: "空冷はヒートシンクをCPU上へ、水冷はラジエーターとポンプヘッドを配置し、固定ネジを締めます。" },
+  "select-fan": { title: "ケースファンを選ぶ", description: "ケースに取り付ける120mmファンを選びます。2基を取り付けます。" },
+  "fan-install": { title: "ケースファンを取り付ける", description: "ファンをケースの取り付け位置へ1基ずつドラッグします。" },
+  "select-psu": { title: "電源ユニットを選ぶ", description: "PC構成に必要な容量を考慮して、電源ユニットを選びます。" },
+  "psu-install": { title: "電源ユニットを取り付ける", description: "電源をケースの電源ベイへドラッグし、四隅のネジで固定します。" },
+  "psu-cables": { title: "電源側のモジュラー端子を接続する", description: "24ピン・CPU補助電源・GPU補助電源のケーブルを、電源側の対応ソケットへ差し込みます。" },
+  "select-gpu": { title: "グラフィックボードを選ぶ", description: "取り付けるGPUを選びます。選択したGPUの補助電源も後で接続します。" },
+  "case-turn": { title: "ケースを横倒しにする", description: "3D作業台のケース側面にあるハンドルをタップして、GPUを取り付けやすい向きにします。" },
+  "gpu-install": { title: "グラフィックボードを取り付ける", description: "GPUをPCIeスロットへドラッグし、ブラケットの固定ネジを締めます。" },
+  "component-cables": { title: "各パーツの電源端子を接続する", description: "電源から出ているケーブルの反対側を、マザーボード・CPU・GPU・ファン／クーラーの各端子へドラッグします。メモリとM.2 SSDに電源ケーブルは不要です。" },
+  "cable-management": { title: "ケーブルを整える", description: "接続を確認したら、ケーブル整理ボタンで配線をまとめます。ここだけはワンクリックで完了します。" },
+  complete: { title: "組み立て完了！", description: "選択したパーツでPCが完成しました。構成を確認し、完成カードをXでシェアできます。" },
+};
+
+const isSelectionPhase = (phase: Phase): phase is SelectionPhase => phase.startsWith("select-");
+
+function choicesFor(phase: SelectionPhase): Choice[] {
+  switch (phase) {
+    case "select-motherboard":
+      return MOTHERBOARDS.map((item) => ({ id: item.id, maker: item.maker, name: item.name, description: item.description, detail: item.socket + " / " + item.formFactor + " / " + item.memory }));
+    case "select-cpu":
+      return CPUS.filter((item) => item.socket === "LGA1851").map((item) => ({ id: item.id, maker: item.maker + " · " + item.family, name: item.name, description: item.detail, detail: item.cores + "コア / " + item.threads + "スレッド / 最大" + item.maxTurboGHz + " GHz" }));
+    case "select-memory":
+      return MEMORIES.map((item) => ({ id: item.id, maker: item.maker, name: item.name, description: item.description, detail: item.capacity + "GB / " + item.modules + "枚組 / " + item.speed }));
+    case "select-ssd":
+      return SSDS.map((item) => ({ id: item.id, maker: item.maker, name: item.name, description: item.description, detail: item.interface + " / " + item.capacity + "TB" }));
+    case "select-case":
+      return CASES.map((item) => ({ id: item.id, maker: item.maker, name: item.name, description: item.description, detail: item.formFactor 対応 }));
+    case "select-cooler":
+      return COOLERS.map((item) => ({ id: item.id, maker: item.maker + " · " + (item.type === "air" ? "空冷" : "水冷"), name: item.name, description: item.description, detail: item.cooling }));
+    case "select-fan":
+      return FANS.map((item) => ({ id: item.id, maker: item.maker, name: item.name, description: item.description, detail: item.size + " / 2基取り付け" }));
+    case "select-psu":
+      return PSUS.map((item) => ({ id: item.id, maker: item.maker, name: item.name, description: item.description, detail: item.wattage + "W / " + item.efficiency + " / " + (item.modular ? "フルモジュラー" : "非モジュラー") }));
+    case "select-gpu":
+      return GPUS.map((item) => ({ id: item.id, maker: item.maker, name: item.name, description: item.description, detail: item.vram + "GB VRAM / 想定消費電力 " + item.power + "W" }));
+  }
+}
+
+export default function PcBuilder() {
+  const [selection, setSelection] = useState<BuildSelection>({
+    motherboardId: null, cpuId: null, memoryId: null, ssdId: null, caseId: null,
+    coolerId: null, fanId: null, psuId: null, gpuId: null,
+  });
+  const [phase, setPhase] = useState<Phase>("select-motherboard");
+  const [shareOpen, setShareOpen] = useState(false);
+  const [nickname, setNickname] = useState("");
+  const [shareBusy, setShareBusy] = useState(false);
+  const [shareNotice, setShareNotice] = useState("");
+  const nicknameRef = useRef<HTMLInputElement>(null);
+
+  const motherboard = MOTHERBOARDS.find((item) => item.id === selection.motherboardId);
+  const cpu = CPUS.find((item) => item.id === selection.cpuId);
+  const memory = MEMORIES.find((item) => item.id === selection.memoryId);
+  const ssd = SSDS.find((item) => item.id === selection.ssdId);
+  const pcCase = CASES.find((item) => item.id === selection.caseId);
+  const cooler = COOLERS.find((item) => item.id === selection.coolerId);
+  const fan = FANS.find((item) => item.id === selection.fanId);
+  const psu = PSUS.find((item) => item.id === selection.psuId);
+  const gpu = GPUS.find((item) => item.id === selection.gpuId);
+
+  const buildParts = useMemo(() => {
+    if (!motherboard || !cpu || !memory || !ssd || !pcCase || !cooler || !fan || !psu || !gpu) return [];
+    const m2Count = motherboard.recommendedM2Count;
+    return [
+      ["マザーボード", motherboard.name + " · " + motherboard.socket],
+      ["CPU", cpu.name + " · " + cpu.cores + "コア / " + cpu.threads + "スレッド"],
+      ["メモリ", memory.name + " · " + memory.capacity + "GB（" + memory.capacity / memory.modules + "GB×" + memory.modules + "）"],
+      ["ストレージ", ssd.name + " × " + m2Count + "基（合計 " + ssd.capacity * m2Count + "TB）"],
+      ["PCケース", pcCase.name],
+      ["CPUクーラー", cooler.name + " · " + cooler.cooling],
+      ["ケースファン", fan.name + " × 2基"],
+      ["電源", psu.name],
+      ["GPU", gpu.name + " · " + gpu.vram + "GB VRAM"],
+    ] as [string, string][];
+  }, [motherboard, cpu, memory, ssd, pcCase, cooler, fan, psu, gpu]);
+
+  const choices = isSelectionPhase(phase) ? choicesFor(phase) : [];
+  const flowStep = FLOW_ORDER.indexOf(phase) + 1;
+  const workbenchPhase: AssemblyPhase = phase === "complete"
+    ? "complete"
+    : phase === "cable-management"
+      ? "cable-management"
+      : isSelectionPhase(phase)
+        ? "idle"
+        : phase;
+
+  const choosePart = (id: string) => {
+    setSelection((current) => {
+      switch (phase) {
+        case "select-motherboard": return { ...current, motherboardId: id as MotherboardId };
+        case "select-cpu": return { ...current, cpuId: id as CpuId };
+        case "select-memory": return { ...current, memoryId: id };
+        case "select-ssd": return { ...current, ssdId: id };
+        case "select-case": return { ...current, caseId: id };
+        case "select-cooler": return { ...current, coolerId: id };
+        case "select-fan": return { ...current, fanId: id };
+        case "select-psu": return { ...current, psuId: id };
+        case "select-gpu": return { ...current, gpuId: id };
+        default: return current;
+      }
+    });
+    const nextPhase: Record<SelectionPhase, Phase> = {
+      "select-motherboard": "select-cpu",
+      "select-cpu": "cpu-open",
+      "select-memory": "memory-install",
+      "select-ssd": "ssd-open",
+      "select-case": "board-install",
+      "select-cooler": "cooler-install",
+      "select-fan": "fan-install",
+      "select-psu": "psu-install",
+      "select-gpu": "case-turn",
+    };
+    if (isSelectionPhase(phase)) setPhase(nextPhase[phase]);
+  };
+
+  const openShareForm = () => {
+    setShareOpen(true);
+    window.setTimeout(() => nicknameRef.current?.focus(), 30);
+  };
+
+  const shareBuild = async () => {
+    const name = nickname.trim();
+    if (!name || buildParts.length === 0 || shareBusy) return;
+    setShareBusy(true);
+    setShareNotice("");
+    const tweetWindow = window.open("about:blank", "_blank");
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1200;
+      canvas.height = 675;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("画像を生成できませんでした。");
+      const background = ctx.createLinearGradient(0, 0, 1200, 675);
+      background.addColorStop(0, "#f7faf8");
+      background.addColorStop(1, "#dce8e2");
+      ctx.fillStyle = background;
+      ctx.fillRect(0, 0, 1200, 675);
+
+      ctx.fillStyle = "#1d4939";
+      ctx.font = "700 25px sans-serif";
+      ctx.fillText("KGP PC BUILDER  /  MY BUILD", 72, 72);
+      ctx.fillStyle = "#17251f";
+      ctx.font = "700 48px sans-serif";
+      const title = name + " が組み立てたPC";
+      ctx.fillText(title.length > 22 ? title.slice(0, 21) + "…" : title, 72, 145);
+      ctx.fillStyle = "#607269";
+      ctx.font = "23px sans-serif";
+      ctx.fillText("パーツ選びから取り付けまで、自分で組み立てました。", 72, 190);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.roundRect(60, 230, 1080, 350, 24);
+      ctx.fill();
+
+      const fit = (value: string, maxWidth: number) => {
+        let text = value;
+        while (text.length > 3 && ctx.measureText(text).width > maxWidth) text = text.slice(0, -2) + "…";
+        return text;
+      };
+      buildParts.forEach((part, index) => {
+        const column = index < 5 ? 0 : 1;
+        const row = index < 5 ? index : index - 5;
+        const x = 100 + column * 520;
+        const y = 278 + row * 58;
+        ctx.fillStyle = "#718078";
+        ctx.font = "19px sans-serif";
+        ctx.fillText(part[0], x, y);
+        ctx.fillStyle = "#17251f";
+        ctx.font = "600 21px sans-serif";
+        ctx.fillText(fit(part[1], 455), x, y + 27);
+      });
+      ctx.fillStyle = "#1d4939";
+      ctx.font = "600 20px sans-serif";
+      ctx.fillText("game.official-kgp.com/pc-builder", 72, 630);
+
+      const blob = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob((result) => result ? resolve(result) : reject(new Error("画像の書き出しに失敗しました。")), "image/png");
+      });
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = "my-pc-build.png";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 45000);
+
+      const postText =
+        name + " が組み立てたPC！\n" +
+        cpu?.name + " / " + gpu?.name + " / " + memory?.capacity + "GB / " + (ssd ? ssd.capacity * (motherboard?.recommendedM2Count ?? 2) : 0) + "TB\n" +
+        "自分でPCを組み立ててみよう！\nhttps://game.official-kgp.com/pc-builder";
+      const tweetUrl = "https://twitter.com/intent/tweet?text=" + encodeURIComponent(postText);
+      if (tweetWindow) {
+        tweetWindow.location.href = tweetUrl;
+      } else {
+        setShareNotice("画像を保存しました。ポップアップがブロックされたため、Xの投稿画面は開けませんでした。画像を添付して投稿してください。");
+      }
+      setShareOpen(false);
+    } catch (error) {
+      if (tweetWindow) tweetWindow.close();
+      setShareNotice(error instanceof Error ? error.message : "画像の作成に失敗しました。");
+    } finally {
+      setShareBusy(false);
+    }
+  };
+
+  const info = INFO[phase];
+  const percent = Math.round((flowStep / FLOW_ORDER.length) * 100);
+  const coolerType: CoolerType = cooler?.type ?? "air";
+  const showWorkbench = Boolean(motherboard && cpu);
+
+  return (
+    <GameFrame title="自作PCを組み立てよう" kicker="PC BUILDER · ASSEMBLY" description="パーツを選び、実際に操作しながらPCを組み立てよう。">
+      <main className="pc-builder-page">
+        <header className="pc-builder-intro">
+          <div>
+            <span className="pc-builder-step">PC ASSEMBLY · STEP {flowStep} / {FLOW_ORDER.length}</span>
+            <h2>{info.title}</h2>
+          </div>
+          <p>{info.description}</p>
+          <div className="pc-progress-track"><i style={{ width: percent + "%" }} /></div>
+        </header>
+
+        {isSelectionPhase(phase) && (
+          <section className="pc-selection-section">
+            <div className="pc-selection-heading">
+              <div>
+                <span className="pc-builder-step">PART SELECTOR</span>
+                <h3>使用するパーツを選択</h3>
+              </div>
+              <p>選択すると次の取り付け工程へ進みます。取り付けは3D作業台で行います。</p>
+            </div>
+            <div className="pc-product-grid">
+              {choices.map((item) => (
+                <button className="pc-product-card" key={item.id} onClick={() => choosePart(item.id)}>
+                  <span className="pc-product-maker">{item.maker}</span>
+                  <strong>{item.name}</strong>
+                  <span>{item.description}</span>
+                  <small>{item.detail}</small>
+                  <b>このパーツを選択 <span>→</span></b>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {showWorkbench && (
+          <section className="pc-assembly-layout">
+            <div className="pc-workbench-panel">
+              <div className="pc-workbench-heading">
+                <span>ASSEMBLY WORKBENCH</span>
+                <strong>{motherboard?.name}</strong>
+                <small>{cpu?.name}</small>
+              </div>
+              <PcWorkbench
+                motherboardId={motherboard!.id}
+                cpuId={cpu!.id}
+                phase={workbenchPhase}
+                coolerType={coolerType}
+                onPhaseChange={(next) => setPhase(next as Phase)}
+              />
+              <div className="pc-workbench-hint">
+                ドラッグ：パーツを移動 / タップ：レバー・ラッチ・ネジを操作 / 空白をドラッグ：視点を回転 / ホイール：拡大・縮小
+              </div>
+            </div>
+
+            <aside className="pc-instruction-card">
+              <span className="pc-builder-step">ASSEMBLY GUIDE · {flowStep} / {FLOW_ORDER.length}</span>
+              <h3>{info.title}</h3>
+              <p>{info.description}</p>
+
+              <div className="pc-installed-list">
+                <strong>選択・取り付け済みパーツ</strong>
+                {motherboard && <span><i className="is-installed" />{motherboard.name}</span>}
+                {cpu && <span><i className={FLOW_ORDER.indexOf(phase) >= FLOW_ORDER.indexOf("select-memory") ? "is-installed" : ""} />{cpu.name}</span>}
+                {memory && <span><i className={FLOW_ORDER.indexOf(phase) > FLOW_ORDER.indexOf("memory-install") ? "is-installed" : ""} />{memory.name}</span>}
+                {ssd && <span><i className={FLOW_ORDER.indexOf(phase) > FLOW_ORDER.indexOf("ssd-close") ? "is-installed" : ""} />{ssd.name} × {motherboard?.recommendedM2Count ?? 2}</span>}
+                {pcCase && <span><i className={FLOW_ORDER.indexOf(phase) > FLOW_ORDER.indexOf("board-screw") ? "is-installed" : ""} />{pcCase.name}</span>}
+                {cooler && <span><i className={FLOW_ORDER.indexOf(phase) > FLOW_ORDER.indexOf("cooler-install") ? "is-installed" : ""} />{cooler.name}</span>}
+                {fan && <span><i className={FLOW_ORDER.indexOf(phase) > FLOW_ORDER.indexOf("fan-install") ? "is-installed" : ""} />{fan.name} × 2</span>}
+                {psu && <span><i className={FLOW_ORDER.indexOf(phase) > FLOW_ORDER.indexOf("psu-cables") ? "is-installed" : ""} />{psu.name}</span>}
+                {gpu && <span><i className={phase === "complete" || phase === "cable-management" ? "is-installed" : ""} />{gpu.name}</span>}
+              </div>
+
+              {phase === "cable-management" && (
+                <button className="pc-next-button pc-organize-button" onClick={() => setPhase("complete")}>
+                  <span>ワンクリックでケーブルを整理</span><span>→</span>
+                </button>
+              )}
+
+              {phase === "complete" && (
+                <div className="pc-spec-summary">
+                  <strong>完成したPCの構成</strong>
+                  <dl>
+                    {buildParts.map(([label, value]) => (
+                      <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+                    ))}
+                  </dl>
+                  <div className="pc-share-area">
+                    <p>完成カードをPNG画像にして、Xでシェアできます。投稿本文にはPC Builderのリンクが入ります。</p>
+                    <button className="pc-next-button" onClick={openShareForm}>完成したPCをXでシェア</button>
+                    {shareNotice && <p className="pc-share-notice">{shareNotice}</p>}
+                    {shareOpen && (
+                      <div className="pc-share-form">
+                        <label htmlFor="pc-builder-nickname">画像に表示するニックネーム（表示名）</label>
+                        <input
+                          ref={nicknameRef}
+                          id="pc-builder-nickname"
+                          value={nickname}
+                          maxLength={24}
+                          placeholder="例：Suiten"
+                          onChange={(event) => setNickname(event.target.value)}
+                        />
+                        <small>ニックネームは完成画像にのみ表示します。画像を保存した後、Xの投稿画面が開きます。保存したPNG画像を投稿に添付してください。</small>
+                        <button className="pc-next-button" disabled={!nickname.trim() || shareBusy} onClick={shareBuild}>
+                          {shareBusy ? "画像を作成中…" : "画像を作成してXを開く"}
+                        </button>
+                        <button className="pc-share-cancel" onClick={() => setShareOpen(false)}>キャンセル</button>
+                      </div>
+                    )}
+                    <button className="pc-next-button pc-restart-button" onClick={() => window.location.reload()}>もう一度組み立てる</button>
+                  </div>
+                </div>
+              )}
+              <small>※パーツの形状は組み立て体験用の簡易3Dモデルです。KGP SELECT表記のパーツはシミュレーター用の構成選択肢です。</small>
+            </aside>
+          </section>
+        )}
+      </main>
+    </GameFrame>
+  );
 }
