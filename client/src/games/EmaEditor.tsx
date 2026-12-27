@@ -442,9 +442,9 @@ export default function EmaEditor() {
 
     if (typeof navigator.share === "function" && typeof navigator.canShare === "function" && navigator.canShare({ files: [shareFile] })) {
       // navigator.share is invoked directly in this click handler, before any await.
-      const shareRequest = navigator.share({ files: [shareFile], title: "今年のござ絵馬", text });
       setSharing(true);
       try {
+        const shareRequest = navigator.share({ files: [shareFile], title: "今年のござ絵馬", text });
         await shareRequest;
         setShareMessage("共有メニューからXを選択して投稿してください。");
         closeShareModal();
@@ -459,11 +459,12 @@ export default function EmaEditor() {
     }
 
     const intent = "https://x.com/intent/post?text=" + encodeURIComponent(text);
-    const shareWindow = window.open(intent, "_blank", "noopener,noreferrer");
+    const shareWindow = window.open(intent, "_blank");
+    if (shareWindow) shareWindow.opener = null;
     setSharing(true);
     try {
       if (navigator.clipboard?.write && typeof ClipboardItem !== "undefined") {
-        await navigator.clipboard.write([new ClipboardItem({ "image/png": await shareFile.arrayBuffer().then(buffer => new Blob([buffer], { type: "image/png" })) })]);
+        await navigator.clipboard.write([new ClipboardItem({ "image/png": shareFile })]);
         setShareMessage("Xの投稿画面を開きました。画像はコピー済みです。投稿欄に貼り付けてください。");
       } else {
         setShareMessage("Xの投稿画面を開きました。画像を保存して投稿画面で添付してください。");
