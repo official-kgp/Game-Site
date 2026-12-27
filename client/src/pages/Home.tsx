@@ -241,7 +241,7 @@ function CardArtwork({ accent }: { accent: GameAccent }) {
         <path d="M88 52 L160 28 L232 52 L226 132 Q225 138 218 138 L102 138 Q95 138 94 132 Z" fill="#ebd4a7" stroke="#9e6d43" strokeWidth="5" strokeLinejoin="round" />
         <circle cx="160" cy="44" r="4" fill="#9e6d43" />
         {/* Brush calligraphy suggestion */}
-        <text x="160" y="98" textAnchor="middle" fill="#1f4f42" fontFamily="'Shippori Mincho', serif" fontSize="34" fontWeight="700">
+        <text x="160" y="98" textAnchor="middle" fill="#1f4f42" fontFamily="'Shippori Mincho', serif" fontSize="24" fontWeight="700">
           ござ絵馬
         </text>
         <path d="M116 116 Q160 122 204 114" fill="none" stroke="#b34a3a" strokeWidth="2.5" strokeLinecap="round" opacity="0.7" />
@@ -375,7 +375,7 @@ function PortalHome() {
             >
               かざま隊の
               <br />
-              気軽に遊べる新たな居場所を
+              新たな居場所を
             </motion.h1>
             <p className="portal-lead">
               かざま隊の集いの場が運営する、ブラウザだけで遊べるミニゲーム集です。<br />
