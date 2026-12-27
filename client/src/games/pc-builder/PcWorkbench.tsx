@@ -46,7 +46,7 @@ type HitKind =
   | "psu" | "psu-screw-0" | "psu-screw-1" | "psu-screw-2" | "psu-screw-3"
   | "psu-cable-0" | "psu-cable-1" | "psu-cable-2"
   | "gpu" | "gpu-screw"
-  | "component-cable-0" | "component-cable-1" | "component-cable-2" | "component-cable-3";
+  | "component-cable-0" | "component-cable-1" | "component-cable-2" | "component-cable-3" | "component-cable-4";
 
 interface HitTarget {
   mesh: THREE.Mesh;
@@ -299,7 +299,7 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, v
       partGroup(board, "psu-cable-2", [0.24, 0.15, 0.15], "#d4d9dc", [2.75, 0.42, 1.45], hitTargets),
     ];
 
-    // GPU and four cable ends: 24-pin, CPU EPS, GPU power and fan/cooler header.
+    // Five cable ends: 24-pin ATX, CPU EPS, GPU power, cooler/pump and case-fan header.
     const gpu = partGroup(board, "gpu", [2.25, 0.28, 0.68], propsRef.current.visuals.gpuColor, [2.6, 0.52, -0.62], hitTargets);
     makeBox(gpu, [1.5, 0.04, 0.55], [0, 0.17, 0], "#59636a", { metalness: 0.62 });
     const gpuRetainer = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.025, 12), new THREE.MeshStandardMaterial({ color: "#c3cbcb", metalness: 0.9 }));
@@ -308,16 +308,18 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, v
     visibleScrews.gpu.push(gpuRetainer);
     clickTarget(board, "gpu-screw", [-1.15, 0.55, -0.78], [0.17, 0.12, 0.17], hitTargets);
     const componentCableTargets = [
-      new THREE.Vector3(1.45, 0.28, 0.92),
-      new THREE.Vector3(-1.25, 0.26, 1.0),
-      new THREE.Vector3(-0.02, 0.6, -0.78),
-      new THREE.Vector3(-1.38, 0.25, -0.28),
+      new THREE.Vector3(1.45, 0.28, 0.92),   // 24-pin ATX
+      new THREE.Vector3(-1.25, 0.26, 1.0),   // CPU EPS
+      new THREE.Vector3(-0.02, 0.6, -0.78),  // GPU power
+      new THREE.Vector3(-0.42, 0.25, 0.38),  // CPU cooler / pump header
+      new THREE.Vector3(1.28, 0.25, -0.35),  // Case-fan header
     ];
     const componentCables = [
       partGroup(board, "component-cable-0", [0.23, 0.13, 0.15], "#d6d9d7", [1.9, 0.45, 1.0], hitTargets),
       partGroup(board, "component-cable-1", [0.23, 0.13, 0.15], "#e0bd75", [2.05, 0.45, 1.0], hitTargets),
       partGroup(board, "component-cable-2", [0.23, 0.13, 0.15], "#d6d9d7", [2.2, 0.45, 1.0], hitTargets),
       partGroup(board, "component-cable-3", [0.23, 0.13, 0.15], "#87949a", [2.35, 0.45, 1.0], hitTargets),
+      partGroup(board, "component-cable-4", [0.23, 0.13, 0.15], "#c7a56c", [2.5, 0.45, 1.0], hitTargets),
     ];
     const cableGroup = new THREE.Group();
     board.add(cableGroup);
@@ -326,7 +328,8 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, v
       [[1.2, 0.52, 1.1], [1.5, 0.66, 0.82], [1.35, 0.62, 0.92]],
       [[1.2, 0.52, 1.1], [0.9, 0.7, 0.8], [-1.25, 0.62, 1.0]],
       [[1.2, 0.52, 1.1], [0.9, 0.8, 0.2], [-0.02, 0.85, -0.78]],
-      [[1.2, 0.52, 1.1], [0.8, 0.68, -0.1], [-1.38, 0.62, -0.28]],
+      [[1.2, 0.52, 1.1], [0.8, 0.68, -0.1], [-0.42, 0.62, 0.38]],
+      [[1.2, 0.52, 1.1], [1.0, 0.68, -0.1], [1.28, 0.62, -0.35]],
     ];
     cableRoutes.forEach((points) => {
       const curve = new THREE.CatmullRomCurve3(points.map((point) => new THREE.Vector3(point[0], point[1], point[2])));
@@ -373,7 +376,7 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, v
     let gpuPlaced = false;
     let gpuScrewed = false;
     let caseTurned = false;
-    let componentCablesConnected = [false, false, false, false];
+    let componentCablesConnected = [false, false, false, false, false];
     let animationFrame = 0;
     let lastTime = 0;
 
