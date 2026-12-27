@@ -12,21 +12,31 @@ type Props = {
 export default function GameFrame({ title, kicker, description, children }: Props) {
   return (
     <div className="arcade-shell">
-      <header className="arcade-header">
-        <Link href="/" className="arcade-brand" aria-label="ゲーム一覧へ戻る">
-          <span className="arcade-brand-mark">K</span>
-          <span>
-            <strong>かざま隊</strong>
+      <header className="portal-header">
+        <Link href="/" className="portal-logo" aria-label="ゲーム一覧へ戻る">
+          <span className="portal-logo-mark">
+            <img
+              src="https://img.suiten.site/Image/kgp-logo.png"
+              alt="かざま隊の集いの場"
+              className="portal-logo-img"
+              width={100}
+              height={100}
+            />
+          </span>
+          <span className="portal-logo-text">
+            <strong>かざま隊の集いの場</strong>
             <small>GAME PORTAL</small>
           </span>
         </Link>
-        <nav aria-label="ヘッダーナビゲーション">
-          <Link href="/">ゲーム一覧</Link>
-          <a href="https://official-kgp.com" target="_blank" rel="noreferrer">
-            公式サイト <ExternalLink size={13} />
+        <nav aria-label="メインナビゲーション">
+          <Link href="/#games">ゲーム一覧</Link>
+          <Link href="/#about">ポータルについて</Link>
+          <a href="https://official-kgp.com" target="_blank" rel="noreferrer" className="nav-external">
+            公式サイト <ExternalLink size={14} />
           </a>
         </nav>
       </header>
+
       <main className="arcade-main">
         <Link href="/" className="arcade-back">
           <ArrowLeft size={15} /> ゲーム一覧へ戻る
@@ -40,12 +50,24 @@ export default function GameFrame({ title, kicker, description, children }: Prop
         </div>
         {children}
       </main>
-      <footer className="arcade-footer">
-        <span>かざま隊の集いの場</span>
-        <span>© 2027 Kazamatai Community</span>
-        <a href="https://official-kgp.com" target="_blank" rel="noreferrer">
-          official-kgp.com <ExternalLink size={13} />
-        </a>
+
+      <footer className="portal-footer">
+        <div className="portal-footer-brand">
+          <strong>かざま隊の集いの場</strong>
+          <span>GAME PORTAL</span>
+        </div>
+        <div className="portal-footer-button">
+          <a href="https://discord.gg/vykYySsdQe" target="_blank" rel="noreferrer" className="portal-footer-discord">
+            Join Discord Server <ExternalLink size={14} />
+          </a>
+        </div>
+        <span>© 2025 - 2027 かざま隊の集いの場</span>
+        <div className="footer-social">
+          <a href="https://x.com/official_kgp" target="_blank" rel="noopener" aria-label="X">𝕏</a>
+          <a href="https://instagram.com/kazamatai-gp" target="_blank" rel="noopener" aria-label="Instagram">Instagram</a>
+          <a href="https://www.youtube.com/@official_kgp" target="_blank" rel="noopener" aria-label="YouTube">YouTube</a>
+          <a href="https://note.com/official_kgp" target="_blank" rel="noopener" aria-label="note">note</a>
+        </div>
       </footer>
     </div>
   );
