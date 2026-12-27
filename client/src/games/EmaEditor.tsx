@@ -58,6 +58,10 @@ export default function EmaEditor() {
   const [shareMessage, setShareMessage] = useState("");
   const [exporting, setExporting] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [sharePreviewUrl, setSharePreviewUrl] = useState<string | null>(null);
+  const [shareFile, setShareFile] = useState<File | null>(null);
+  const [sharePreviewLoaded, setSharePreviewLoaded] = useState(false);
   const objectUrlsRef = useRef<Set<string>>(new Set());
 
   const snapshot = () => ({ strokes: strokes.map(stroke => ({ ...stroke, points: [...stroke.points] })), layers: layers.map(layer => ({ ...layer })) });
@@ -391,53 +395,83 @@ export default function EmaEditor() {
     }
   };
 
-  const shareOnX = async () => {
+  const closeShareModal = () => {
+    if (sharePreviewUrl) URL.revokeObjectURL(sharePreviewUrl);
+    setShareModalOpen(false);
+    setSharePreviewUrl(null);
+    setShareFile(null);
+    setSharePreviewLoaded(false);
+    setSharing(false);
+  };
+
+  const prepareShare = async () => {
+    setShareModalOpen(true);
     setSharing(true);
     setImageError("");
     setShareMessage("");
-    const shareWindow = window.open("about:blank", "_blank");
-    if (shareWindow) shareWindow.opener = null;
+    setSharePreviewLoaded(false);
+    setShareFile(null);
+    if (sharePreviewUrl) URL.revokeObjectURL(sharePreviewUrl);
+    setSharePreviewUrl(null);
     try {
       const canvas = await createExportCanvas();
       const blob = await new Promise<Blob>((resolve, reject) => {
         canvas.toBlob(value => value ? resolve(value) : reject(new Error("共有画像を作成できませんでした。")), "image/png");
       });
       const file = new File([blob], "kgp-ema-2027.png", { type: "image/png" });
-      const text = [
-        "私の今年のござ絵馬はこんな感じ！！",
-        "",
-        "みんなも作って、共有しよう！",
-        "https://game.official-kgp.com/my-ema",
-        "",
-        "#かざま隊の集いの場 #2027年",
-      ].join("\n");
-
-      if (typeof navigator.share === "function" && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })) {
-        shareWindow?.close();
-        await navigator.share({ files: [file], title: "今年のござ絵馬", text });
-        setShareMessage("共有メニューからXを選択して投稿してください。");
-        return;
-      }
-
-      let copied = false;
-      try {
-        if (navigator.clipboard?.write && typeof ClipboardItem !== "undefined") {
-          await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-          copied = true;
-        }
-      } catch {
-        copied = false;
-      }
-      const intent = "https://x.com/intent/post?text=" + encodeURIComponent(text);
-      if (shareWindow) shareWindow.location.href = intent;
-      else window.location.assign(intent);
-      setShareMessage(copied
-        ? "Xの投稿画面を開きました。画像はコピー済みです。投稿欄に貼り付けてください。"
-        : "Xの投稿画面を開きました。このブラウザでは画像の自動添付に対応していないため、画像はX側で選択してください。");
+      setShareFile(file);
+      setSharePreviewUrl(URL.createObjectURL(blob));
     } catch (error) {
-      shareWindow?.close();
-      if (error instanceof Error && error.name === "AbortError") return;
-      setImageError(error instanceof Error ? error.message : "X共有の準備に失敗しました。");
+      setImageError(error instanceof Error ? error.message : "共有画像の準備に失敗しました。");
+      setShareModalOpen(false);
+    } finally {
+      setSharing(false);
+    }
+  };
+
+  const confirmShare = async () => {
+    if (!shareFile || !sharePreviewLoaded || sharing) return;
+    const text = [
+      "私の今年のござ絵馬はこんな感じ！！",
+      "",
+      "みんなも作って、共有しよう！",
+      "https://game.official-kgp.com/my-ema",
+      "",
+      "#かざま隊の集いの場 #2027年",
+    ].join("\\n");
+
+    if (typeof navigator.share === "function" && typeof navigator.canShare === "function" && navigator.canShare({ files: [shareFile] })) {
+      // navigator.share is invoked directly in this click handler, before any await.
+      const shareRequest = navigator.share({ files: [shareFile], title: "今年のござ絵馬", text });
+      setSharing(true);
+      try {
+        await shareRequest;
+        setShareMessage("共有メニューからXを選択して投稿してください。");
+        closeShareModal();
+      } catch (error) {
+        if (!(error instanceof Error && error.name === "AbortError")) {
+          setImageError(error instanceof Error ? error.message : "共有に失敗しました。");
+        }
+      } finally {
+        setSharing(false);
+      }
+      return;
+    }
+
+    const intent = "https://x.com/intent/post?text=" + encodeURIComponent(text);
+    const shareWindow = window.open(intent, "_blank", "noopener,noreferrer");
+    setSharing(true);
+    try {
+      if (navigator.clipboard?.write && typeof ClipboardItem !== "undefined") {
+        await navigator.clipboard.write([new ClipboardItem({ "image/png": await shareFile.arrayBuffer().then(buffer => new Blob([buffer], { type: "image/png" })) })]);
+        setShareMessage("Xの投稿画面を開きました。画像はコピー済みです。投稿欄に貼り付けてください。");
+      } else {
+        setShareMessage("Xの投稿画面を開きました。画像を保存して投稿画面で添付してください。");
+      }
+      closeShareModal();
+      if (!shareWindow) setShareMessage("ポップアップがブロックされました。ブラウザの設定を確認してください。");
+    } catch {
+      setImageError("画像をクリップボードにコピーできませんでした。PNGで保存してXに添付してください。");
     } finally {
       setSharing(false);
     }
@@ -533,13 +567,29 @@ export default function EmaEditor() {
           </section>}
           <section className="ema-export-section">
             <button className="ema-primary-button" onClick={exportPng} disabled={exporting || sharing}><Download size={17}/>{exporting ? "書き出し中…" : "PNGで保存"}</button>
-            <button className="ema-share-button" onClick={shareOnX} disabled={exporting || sharing}>{sharing ? "共有画像を準備中…" : "𝕏 でシェアする"}</button>
+            <button className="ema-share-button" onClick={prepareShare} disabled={exporting || sharing}>{sharing ? "共有画像を準備中…" : "𝕏 でシェアする"}</button>
             <button className="ema-clear-button" onClick={clearAll}><RotateCcw size={15}/> すべてクリア</button>
           </section>
           {imageError && <p className="arcade-error" role="alert">{imageError}</p>}
           {shareMessage && <p className="ema-share-message" role="status">{shareMessage}</p>}
         </aside>
       </div>
+      {shareModalOpen && <div className="share-preview-backdrop" role="presentation" onClick={closeShareModal}>
+        <section className="share-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="ema-share-title" onClick={event => event.stopPropagation()}>
+          <button className="share-preview-close" type="button" onClick={closeShareModal} aria-label="閉じる">×</button>
+          <h2 id="ema-share-title">共有画像のプレビュー</h2>
+          <p>画像を確認してください。表示が完了すると共有ボタンを押せます。</p>
+          <div className="share-preview-image-wrap">
+            {sharePreviewUrl
+              ? <img src={sharePreviewUrl} alt="共有する絵馬のプレビュー" onLoad={() => setSharePreviewLoaded(true)} />
+              : <div className="share-preview-loading">共有画像を生成しています…</div>}
+          </div>
+          <button className="ema-share-button share-preview-confirm" type="button" onClick={confirmShare} disabled={!shareFile || !sharePreviewLoaded || sharing}>
+            {sharing ? "共有中…" : sharePreviewLoaded ? "共有する" : "画像を準備中…"}
+          </button>
+          {!sharePreviewLoaded && <p className="share-preview-status">画像の生成・読み込みが完了するまでお待ちください。</p>}
+        </section>
+      </div>}
     </GameFrame>
   );
 }
