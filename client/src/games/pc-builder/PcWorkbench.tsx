@@ -674,7 +674,12 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, v
         if (ssdPlaced.every(Boolean)) propsRef.current.onPhaseChange("ssd-close");
       }
       if (current === "board-install" && currentDrag.kind === "board-grip") {
+        // Install the ATX board upright on the case tray. When the case is laid
+        // on its side later, this quarter-turn brings the board level for GPU work.
         caseGroup.attach(board);
+        board.rotation.set(0, 0, -Math.PI / 2);
+        board.scale.setScalar(0.7);
+        board.position.set(-1.65, 1.1, 0);
         propsRef.current.onPhaseChange("board-screw");
       }
       if (current === "cooler-install" && currentDrag.kind === "radiator") {
