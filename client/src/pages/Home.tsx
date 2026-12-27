@@ -30,8 +30,8 @@ const games: GameEntry[] = [
     index: "01",
     category: "SEASONAL",
     categoryLabel: "季節イベント",
-    title: "除夜の鐘 2027",
-    description: "雪の夜の鐘楼で、撞木を揺らして梵鐘を撞く3Dミニゲーム。2,027回達成までのタイムを端末内に記録できます。",
+    title: "除夜の鐘 - 2027",
+    description: "雪の夜の鐘楼で、撞木を揺らして梵鐘を撞く3Dミニゲーム。2027回達成までのタイムを競い合おう！",
     accent: "bell",
     meta: "3D / タイム計測",
     cta: "鐘を撞く",
@@ -95,7 +95,7 @@ const games: GameEntry[] = [
 
 const CATEGORIES = [
   { id: "ALL", label: "すべて" },
-  { id: "SEASONAL", label: "季節イベント" },
+  { id: "SEASONAL", label: "期間限定" },
   { id: "CREATE", label: "つくる" },
   { id: "MATCH", label: "対戦ゲーム" },
 ] as const;
@@ -242,7 +242,7 @@ function CardArtwork({ accent }: { accent: GameAccent }) {
         <circle cx="160" cy="44" r="4" fill="#9e6d43" />
         {/* Brush calligraphy suggestion */}
         <text x="160" y="98" textAnchor="middle" fill="#1f4f42" fontFamily="'Shippori Mincho', serif" fontSize="34" fontWeight="700">
-          願
+          ござ絵馬
         </text>
         <path d="M116 116 Q160 122 204 114" fill="none" stroke="#b34a3a" strokeWidth="2.5" strokeLinecap="round" opacity="0.7" />
         {/* Subtle seal mark */}
@@ -325,9 +325,11 @@ function PortalHeader() {
   return (
     <header className="portal-header">
       <Link href="/" className="portal-logo">
-        <span className="portal-logo-mark">K</span>
+        <span className="portal-logo-mark">
+          <img src="https://img.suiten.site/Image/kgp-logo.png" alt="かざま隊の集いの場" className="portal-logo-img" width={100} height={100} />
+        </span>
         <span className="portal-logo-text">
-          <strong>かざま隊</strong>
+          <strong>かざま隊の集いの場</strong>
           <small>GAME PORTAL</small>
         </span>
       </Link>
@@ -345,6 +347,7 @@ function PortalHeader() {
 function PortalHome() {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<(typeof CATEGORIES)[number]["id"]>("ALL");
+  const [randomGame] = useState(() => games[Math.floor(Math.random() * games.length)]);
 
   const filtered = useMemo(
     () =>
@@ -364,27 +367,27 @@ function PortalHome() {
       <main>
         <section className="portal-hero">
           <div className="portal-hero-copy">
-            <p className="portal-eyebrow">かざま隊の集いの場</p>
+            <p className="portal-eyebrow">KGP GAME PORTAL</p>
             <motion.h1
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.45 }}
             >
-              集いの中で、
+              かざま隊の
               <br />
-              気軽に遊べる場所。
+              気軽に遊べる新たな居場所を
             </motion.h1>
             <p className="portal-lead">
-              季節の催し、絵馬づくり、オンライン対戦。
+              かざま隊の集いの場が運営する、ブラウザだけで遊べるミニゲーム集です。<br />
               <br />
-              ブラウザだけでそのまま開ける、コミュニティ向けのミニゲーム集です。
+              季節限定のイベントゲームから、オンライン対戦など。幅広く楽しむことができます。
             </p>
             <div className="portal-hero-actions">
               <a href="#games" className="portal-btn-primary">
                 ゲームを選ぶ <ArrowDown size={16} />
               </a>
-              <Link href="/2027nye-bell" className="portal-btn-text">
-                除夜の鐘 2027 を開く <ArrowRight size={15} />
+              <Link href={randomGame.slug} className="portal-btn-text">
+                {randomGame.title}を覗いてみる <ArrowRight size={15} />
               </Link>
             </div>
           </div>
@@ -400,7 +403,7 @@ function PortalHome() {
               <div className="hero-frame-meta">
                 <div>
                   <span className="hero-frame-kicker">注目コンテンツ</span>
-                  <strong>除夜の鐘 2027</strong>
+                  <strong>{games[0].title}</strong>
                 </div>
                 <Link href="/2027nye-bell" className="hero-frame-link">
                   開く <ArrowUpRight size={16} />
@@ -508,13 +511,20 @@ function PortalHome() {
 
       <footer className="portal-footer">
         <div className="portal-footer-brand">
-          <strong>かざま隊</strong>
+          <strong>かざま隊の集いの場</strong>
           <span>GAME PORTAL</span>
         </div>
-        <span>© 2027 かざま隊の集いの場</span>
-        <a href="https://official-kgp.com" target="_blank" rel="noreferrer">
-          official-kgp.com <ExternalLink size={13} />
-        </a>
+        <div className="portal-footer-button">
+          <a href="https://discord.gg/vykYySsdQe" target="_blank" rel="noreferrer" className="portal-footer-discord">
+          Join Discord Server <ExternalLink size={14} /></a>
+        </div>
+        <span>© 2025 - 2027 かざま隊の集いの場</span>
+        <div className="footer-social">
+          <a href="https://x.com/official_kgp" target="_blank" rel="noopener" aria-label="X">𝕏</a>
+          <a href="https://instagram.com/kazamatai-gp" target="_blank" rel="noopener" aria-label="Instagram">Instagram</a>
+          <a href="https://www.youtube.com/@official_kgp" target="_blank" rel="noopener" aria-label="YouTube">YouTube</a>
+          <a href="https://note.com/official_kgp" target="_blank" rel="noopener" aria-label="Note">note</a>
+        </div>
       </footer>
     </div>
   );
