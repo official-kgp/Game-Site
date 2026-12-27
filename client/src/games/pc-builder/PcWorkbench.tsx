@@ -677,9 +677,11 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, v
         // Install the ATX board upright on the case tray. When the case is laid
         // on its side later, this quarter-turn brings the board level for GPU work.
         caseGroup.attach(board);
-        board.rotation.set(0, 0, -Math.PI / 2);
+        // The board starts flat on the workbench (X-Z). Rotate it upright into
+        // the case's X-Y mounting plane, facing the open side (+Z).
+        board.rotation.set(Math.PI / 2, 0, 0);
         board.scale.setScalar(0.7);
-        board.position.set(-1.65, 1.1, 0);
+        board.position.set(0, 1.1, -1.2);
         propsRef.current.onPhaseChange("board-screw");
       }
       if (current === "cooler-install" && currentDrag.kind === "radiator") {
@@ -772,7 +774,7 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, v
       films.forEach((film, idx) => { film.visible = current === "ssd-film" && !ssdFilmsRemoved[idx]; });
       ssds.forEach((ssd) => { ssd.visible = show(6); });
       caseGroup.visible = show(8);
-      caseGroup.rotation.z = THREE.MathUtils.damp(caseGroup.rotation.z, caseTurned ? Math.PI / 2 : 0, 5, delta);
+      caseGroup.rotation.x = THREE.MathUtils.damp(caseGroup.rotation.x, caseTurned ? -Math.PI / 2 : 0, 5, delta);
       visibleScrews.ssd.forEach((screw) => { screw.visible = show(4); });
       visibleScrews.board.forEach((screw) => { screw.visible = show(9); });
       visibleScrews.cooler.forEach((screw) => { screw.visible = show(10); });
