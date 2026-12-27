@@ -318,6 +318,15 @@ export default function PcBuilder() {
                 cpuId={cpu!.id}
                 phase={workbenchPhase}
                 coolerType={coolerType}
+                visuals={{
+                  memoryColor: memory?.color ?? "#343b42",
+                  ssdColor: ssd?.color ?? "#34443c",
+                  caseColor: pcCase?.color ?? "#4b555b",
+                  coolerColor: cooler?.color ?? "#737e83",
+                  fanColor: fan?.color ?? "#252c31",
+                  psuColor: psu?.color ?? "#252a2e",
+                  gpuColor: gpu?.color ?? "#343b40",
+                }}
                 onPhaseChange={(next) => setPhase(next as Phase)}
               />
               <div className="pc-workbench-hint">
