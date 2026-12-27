@@ -333,8 +333,24 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, v
     ];
     cableRoutes.forEach((points) => {
       const curve = new THREE.CatmullRomCurve3(points.map((point) => new THREE.Vector3(point[0], point[1], point[2])));
-      cableGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.026, 8, false), cableMaterial));
+      cableGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.032, 8, false), cableMaterial));
     });
+
+    // A routed cable set replaces the loose pre-management wiring after the one-click tie action.
+    const tidyCableGroup = new THREE.Group();
+    board.add(tidyCableGroup);
+    const tidyCableRoutes = [
+      [[1.2, 0.52, 1.1], [1.36, 0.5, 1.02], [1.42, 0.38, 0.98], [1.45, 0.28, 0.92]],
+      [[1.2, 0.52, 1.1], [0.4, 0.62, 1.18], [-0.72, 0.5, 1.08], [-1.25, 0.26, 1.0]],
+      [[1.2, 0.52, 1.1], [0.9, 0.62, 0.18], [0.3, 0.65, -0.4], [-0.02, 0.6, -0.78]],
+      [[1.2, 0.52, 1.1], [0.65, 0.52, 0.82], [0.1, 0.45, 0.5], [-0.42, 0.25, 0.38]],
+      [[1.2, 0.52, 1.1], [1.34, 0.5, 0.5], [1.32, 0.4, 0.08], [1.28, 0.25, -0.35]],
+    ];
+    tidyCableRoutes.forEach((points) => {
+      const curve = new THREE.CatmullRomCurve3(points.map((point) => new THREE.Vector3(point[0], point[1], point[2])));
+      tidyCableGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.022, 8, false), cableMaterial));
+    });
+
     const tieGroup = new THREE.Group();
     board.add(tieGroup);
     [0.2, 0.52, 0.84].forEach((z) => {
@@ -767,7 +783,8 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, v
       psuCables.forEach((cable) => { cable.visible = show(13); });
       gpu.visible = show(15);
       componentCables.forEach((cable) => { cable.visible = show(16); });
-      cableGroup.visible = show(13);
+      cableGroup.visible = show(13) && current !== "complete";
+      tidyCableGroup.visible = current === "complete";
       tieGroup.visible = current === "complete" || current === "cable-management";
       const tieScale = current === "complete" ? 1 : current === "cable-management" ? 0.38 : 0;
       tieGroup.scale.setScalar(THREE.MathUtils.damp(tieGroup.scale.x, tieScale, 5, delta));
