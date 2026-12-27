@@ -10,9 +10,11 @@ const MESSAGE_WINDOW_MS = 10_000;
 const MISMATCH_REVEAL_MS = 950;
 const TURN_TIMEOUT_MS = 45_000;
 const MAX_QUEUE_LENGTH = 100;
+const MAX_DISPLAY_NAME_LENGTH = 24;
 
 type ClientMeta = {
   id: string;
+  displayName: string | null;
   queued: boolean;
   matching: boolean;
   matchId: string | null;
@@ -98,10 +100,18 @@ function canSendMessage(meta: ClientMeta): boolean {
   return true;
 }
 
+export function normalizeDisplayName(value: unknown): string | null {
+  if (typeof value !== "string" || /[\u0000-\u001f\u007f]/u.test(value)) return null;
+  const name = value.trim();
+  if (!name || Array.from(name).length > MAX_DISPLAY_NAME_LENGTH) return null;
+  return name;
+}
+
 function startMatch(a: ClientSocket, b: ClientSocket) {
   const metaA = metadata.get(a);
   const metaB = metadata.get(b);
-  if (!metaA || !metaB) return;
+  if (!metaA?.displayName || !metaB?.displayName) return;
+  const playerNames: [string, string] = [metaA.displayName, metaB.displayName];
   metaA.matching = true;
   metaB.matching = true;
 
@@ -124,14 +134,14 @@ function startMatch(a: ClientSocket, b: ClientSocket) {
       }
 
       const seed = randomBytes(4).readUInt32BE(0);
-      const engine = new core.MemoryGame(seed, 6, 2);
+      const engine = new core.MemoryGame(seed, 10, 2);
       const id = randomUUID();
       const match: Match = { id, engine, players: [a, b], scores: [0, 0], resolutionTimer: null, turnTimer: null };
       matches.set(id, match);
       metaA.queued = false; metaA.matching = false; metaA.matchId = id; metaA.seat = 0;
       metaB.queued = false; metaB.matching = false; metaB.matchId = id; metaB.seat = 1;
-      send(a, { type: "matched", player: 0, cardCount: engine.getCardCount(), currentPlayer: engine.getCurrentPlayer() });
-      send(b, { type: "matched", player: 1, cardCount: engine.getCardCount(), currentPlayer: engine.getCurrentPlayer() });
+      send(a, { type: "matched", player: 0, playerNames, cardCount: engine.getCardCount(), currentPlayer: engine.getCurrentPlayer() });
+      send(b, { type: "matched", player: 1, playerNames, cardCount: engine.getCardCount(), currentPlayer: engine.getCurrentPlayer() });
       armTurnTimeout(match);
     } catch (error) {
       metaA.matching = false;
@@ -266,6 +276,7 @@ export function attachMemoryMatchmaking(server: Server) {
     const socket = rawSocket as ClientSocket;
     const meta: ClientMeta = {
       id: randomUUID(),
+      displayName: null,
       queued: false,
       matching: false,
       matchId: null,
@@ -296,12 +307,19 @@ export function attachMemoryMatchmaking(server: Server) {
         send(socket, { type: "error", message: "メッセージ形式が正しくありません。" });
         return;
       }
-      const message = parsed as { type?: unknown; index?: unknown };
+      const message = parsed as { type?: unknown; index?: unknown; name?: unknown };
 
       switch (message.type) {
-        case "queue":
+        case "queue": {
+          const displayName = normalizeDisplayName(message.name);
+          if (!displayName) {
+            send(socket, { type: "error", message: "24文字以内の表示名を入力してください。" });
+            break;
+          }
+          meta.displayName = displayName;
           enqueue(socket);
           break;
+        }
         case "cancel":
           if (meta.matchId) {
             send(socket, { type: "error", message: "対戦中はキャンセルできません。" });

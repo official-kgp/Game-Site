@@ -55,6 +55,18 @@ describe("C++ WebAssembly game core", () => {
     expect(memory.isComplete()).toBe(true);
   });
 
+  it("creates the requested 10-pair deck for the 4-by-5 board", () => {
+    const memory = new core.MemoryGame(0x10293847, 10, 2);
+    const faces = new Set<number>();
+
+    expect(memory.getCardCount()).toBe(20);
+    expect(memory.getPairCount()).toBe(10);
+    for (let index = 0; index < memory.getCardCount(); index += 1) {
+      faces.add(memory.getCard(index));
+    }
+    expect(faces.size).toBe(10);
+  });
+
   it("switches player after a mismatch and rejects an out-of-turn move", () => {
     const memory = new core.MemoryGame(0x13572468, 6, 2);
     let first = -1;

@@ -1,0 +1,13 @@
+name = "kgp-game-bell-rankings"
+main = "cloudflare/worker.ts"
+compatibility_date = "2026-12-27"
+workers_dev = false
+routes = [
+  { pattern = "game.official-kgp.com/api/games/bell/*", zone_name = "official-kgp.com" }
+]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "kgp-game-bell-rankings"
+database_id = "b7b65100-76e5-4f57-a25e-f2f1bbbd857a"
+migrations_dir = "cloudflare/migrations"

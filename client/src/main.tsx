@@ -7,6 +7,10 @@ import superjson from "superjson";
 import App from "./App";
 import { loginError, startLogin } from "./const";
 import "./index.css";
+import "./content-protection.css";
+import { installContentProtection } from "./content-protection";
+
+installContentProtection();
 
 const queryClient = new QueryClient();
 

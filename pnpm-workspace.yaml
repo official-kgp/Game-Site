@@ -7,3 +7,8 @@ overrides:
 onlyBuiltDependencies:
   - '@tailwindcss/oxide'
   - esbuild
+minimumReleaseAgeExclude:
+  - '@types/three@0.188.0'
+allowBuilds:
+  '@tailwindcss/oxide': set this to true or false
+  esbuild: set this to true or false

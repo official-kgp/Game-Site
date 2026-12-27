@@ -40,7 +40,16 @@ export function loadGameCore(): Promise<GameCoreModule> {
   if (!corePromise) {
     corePromise = (async () => {
       const modulePath = "/wasm/game_core.js";
-      const generated = await import(/* @vite-ignore */ modulePath) as { default: Factory };
+      const response = await fetch(modulePath);
+      if (!response.ok) throw new Error(`ゲームエンジンの読み込みに失敗しました (HTTP ${response.status})。`);
+      const source = await response.text();
+      const moduleUrl = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+      let generated: { default: Factory };
+      try {
+        generated = await import(/* @vite-ignore */ moduleUrl) as { default: Factory };
+      } finally {
+        URL.revokeObjectURL(moduleUrl);
+      }
       return generated.default({
         locateFile: (file: string) => `/wasm/${file}`,
       });

@@ -1,0 +1,10 @@
+CREATE TABLE IF NOT EXISTS bell_scores (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 24),
+  time_ms INTEGER NOT NULL CHECK (time_ms BETWEEN 0 AND 86400000),
+  taps INTEGER NOT NULL CHECK (taps BETWEEN 1 AND 10000),
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS bell_scores_ranking
+  ON bell_scores (time_ms ASC, taps ASC, created_at ASC, id ASC);

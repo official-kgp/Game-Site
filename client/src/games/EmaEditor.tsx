@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Download, Eraser, Frame, ImagePlus, MousePointer2, PenLine, Plus, Redo2, RotateCcw, Trash2, Type, Undo2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Download, Eraser, Frame, ImagePlus, Minus, MousePointer2, Move, PenLine, Plus, Redo2, RotateCcw, RotateCw, Trash2, Type, Undo2 } from "lucide-react";
 import type { ChangeEvent, PointerEvent as ReactPointerEvent } from "react";
+import emaBackground from "../../../public/ema/ema-background.png";
+import emaImage from "../../../public/ema/ema.png";
 import GameFrame from "./GameFrame";
 
 type Point = { x: number; y: number };
@@ -14,21 +16,35 @@ type Layer = {
   y: number;
   scale: number;
   rotation: number;
+  textColor?: string;
   frame: "plain" | "white" | "gold" | "flower";
 };
 
 type Snapshot = { strokes: Stroke[]; layers: Layer[] };
 
 const WIDTH = 1000;
-const HEIGHT = 700;
+const SHEET_HEIGHT = 700;
+const HEIGHT = SHEET_HEIGHT;
+const BOARD_TOP = 0;
 const COLORS = ["#294b45", "#9b5143", "#c17a36", "#425d91", "#2d2d34"];
+const TEXT_COLORS = [...COLORS, "#ffffff", "#d4ad68"];
 const FRAMES: Layer["frame"][] = ["plain", "white", "gold", "flower"];
+
+function loadImage(src: string, errorMessage: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error(errorMessage));
+    image.src = src;
+  });
+}
 
 export default function EmaEditor() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const activeStrokeRef = useRef<Stroke | null>(null);
   const draggingRef = useRef<{ id: string; startX: number; startY: number; originX: number; originY: number } | null>(null);
+  const rotatingRef = useRef<{ id: string; startAngle: number; originRotation: number; centerX: number; centerY: number } | null>(null);
   const historyRef = useRef<Snapshot[]>([]);
   const futureRef = useRef<Snapshot[]>([]);
   const [strokes, setStrokes] = useState<Stroke[]>([]);
@@ -39,7 +55,9 @@ export default function EmaEditor() {
   const [penWidth, setPenWidth] = useState(7);
   const [wish, setWish] = useState("2027年も、笑顔いっぱいの一年に！");
   const [imageError, setImageError] = useState("");
+  const [shareMessage, setShareMessage] = useState("");
   const [exporting, setExporting] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const objectUrlsRef = useRef<Set<string>>(new Set());
 
   const snapshot = () => ({ strokes: strokes.map(stroke => ({ ...stroke, points: [...stroke.points] })), layers: layers.map(layer => ({ ...layer })) });
@@ -164,7 +182,7 @@ export default function EmaEditor() {
     const value = wish.trim();
     if (!value) return;
     saveHistory();
-    const layer: Layer = { id: crypto.randomUUID(), type: "text", text: value.slice(0, 48), x: 50, y: 42, scale: 1, rotation: -3, frame: "plain" };
+    const layer: Layer = { id: crypto.randomUUID(), type: "text", text: value.slice(0, 48), x: 50, y: 42, scale: 1, rotation: -3, textColor: COLORS[0], frame: "plain" };
     setLayers(old => [...old, layer]);
     setSelectedId(layer.id);
     setTool("select");
@@ -192,7 +210,7 @@ export default function EmaEditor() {
     setImageError("");
   };
 
-  const startDragLayer = (event: ReactPointerEvent<HTMLDivElement>, layer: Layer) => {
+  const startDragLayer = (event: ReactPointerEvent<HTMLElement>, layer: Layer) => {
     if (tool !== "select") return;
     event.stopPropagation();
     event.preventDefault();
@@ -205,6 +223,15 @@ export default function EmaEditor() {
   };
 
   const moveLayer = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const rotate = rotatingRef.current;
+    if (rotate) {
+      const angle = Math.atan2(event.clientY - rotate.centerY, event.clientX - rotate.centerX) * 180 / Math.PI;
+      const delta = ((angle - rotate.startAngle + 540) % 360) - 180;
+      setLayers(old => old.map(layer => layer.id === rotate.id
+        ? { ...layer, rotation: Math.max(-180, Math.min(180, Math.round(rotate.originRotation + delta))) }
+        : layer));
+      return;
+    }
     const drag = draggingRef.current;
     const rect = sheetRef.current?.getBoundingClientRect();
     if (!drag || !rect) return;
@@ -217,10 +244,39 @@ export default function EmaEditor() {
 
   const finishDrag = () => { draggingRef.current = null; };
 
+  const startRotateLayer = (event: ReactPointerEvent<HTMLButtonElement>, layer: Layer) => {
+    event.stopPropagation();
+    event.preventDefault();
+    saveHistory();
+    const rect = sheetRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    rotatingRef.current = {
+      id: layer.id,
+      startAngle: Math.atan2(event.clientY - (rect.top + layer.y / 100 * rect.height), event.clientX - (rect.left + layer.x / 100 * rect.width)) * 180 / Math.PI,
+      originRotation: layer.rotation,
+      centerX: rect.left + layer.x / 100 * rect.width,
+      centerY: rect.top + layer.y / 100 * rect.height,
+    };
+    setSelectedId(layer.id);
+  };
+
+  const finishRotate = () => { rotatingRef.current = null; };
+
   const updateSelected = (patch: Partial<Layer>) => {
     if (!selectedId) return;
     saveHistory();
     setLayers(old => old.map(layer => layer.id === selectedId ? { ...layer, ...patch } : layer));
+  };
+
+  const resizeSelected = (amount: number) => {
+    if (!selected) return;
+    updateSelected({ scale: Math.max(0.6, Math.min(1.7, selected.scale + amount)) });
+  };
+
+  const rotateSelected = (amount: number) => {
+    if (!selected) return;
+    updateSelected({ rotation: Math.max(-180, Math.min(180, selected.rotation + amount)) });
   };
 
   const deleteSelected = () => {
@@ -251,67 +307,83 @@ export default function EmaEditor() {
     });
   };
 
+  const selected = layers.find(layer => layer.id === selectedId) ?? null;
+
+  const createExportCanvas = async () => {
+    const output = document.createElement("canvas");
+    output.width = WIDTH;
+    output.height = SHEET_HEIGHT;
+    const context = output.getContext("2d");
+    if (!context) throw new Error("Canvasを利用できません。");
+
+    const background = await loadImage(emaBackground, "背景画像を読み込めませんでした。");
+    const board = await loadImage(emaImage, "絵馬画像を読み込めませんでした。");
+    context.drawImage(background, 0, 0, WIDTH, SHEET_HEIGHT);
+    context.drawImage(board, 0, BOARD_TOP, WIDTH, HEIGHT);
+
+    context.save();
+    context.beginPath();
+    context.moveTo(WIDTH * 0.075, BOARD_TOP + HEIGHT * 0.36);
+    context.lineTo(WIDTH * 0.5, BOARD_TOP + HEIGHT * 0.145);
+    context.lineTo(WIDTH * 0.925, BOARD_TOP + HEIGHT * 0.36);
+    context.lineTo(WIDTH * 0.855, BOARD_TOP + HEIGHT * 0.885);
+    context.lineTo(WIDTH * 0.125, BOARD_TOP + HEIGHT * 0.885);
+    context.closePath();
+    context.clip();
+
+    const drawing = canvasRef.current;
+    if (drawing) context.drawImage(drawing, 0, BOARD_TOP, WIDTH, HEIGHT);
+
+    for (const layer of layers) {
+      const x = layer.x / 100 * WIDTH;
+      const y = BOARD_TOP + layer.y / 100 * HEIGHT;
+      context.save();
+      context.translate(x, y);
+      context.rotate(layer.rotation * Math.PI / 180);
+      context.scale(layer.scale, layer.scale);
+      if (layer.type === "text") {
+        context.fillStyle = layer.textColor ?? COLORS[0];
+        context.font = "bold 42px 'Noto Sans JP', sans-serif";
+        context.textAlign = "center";
+        context.textBaseline = "middle";
+        context.shadowColor = "#6e4b3018";
+        context.shadowBlur = 4;
+        context.fillText(layer.text ?? "", 0, 0);
+      } else if (layer.src) {
+        const image = await loadImage(layer.src, "画像を書き出せませんでした。");
+        const maxWidth = 265;
+        const maxHeight = 225;
+        const scale = Math.min(maxWidth / image.width, maxHeight / image.height);
+        const width = image.width * scale;
+        const height = image.height * scale;
+        if (layer.frame !== "plain") {
+          context.fillStyle = layer.frame === "gold" ? "#d4ad68" : "#fffdf6";
+          context.fillRect(-width / 2 - 12, -height / 2 - 12, width + 24, height + 24);
+          context.strokeStyle = layer.frame === "flower" ? "#c77b75" : "#ddcfb6";
+          context.lineWidth = layer.frame === "flower" ? 5 : 2;
+          context.strokeRect(-width / 2 - 8, -height / 2 - 8, width + 16, height + 16);
+        }
+        context.drawImage(image, -width / 2, -height / 2, width, height);
+      }
+      context.restore();
+    }
+    context.restore();
+    return output;
+  };
+
+  const downloadCanvas = (canvas: HTMLCanvasElement) => {
+    const anchor = document.createElement("a");
+    anchor.download = "kgp-ema-2027.png";
+    anchor.href = canvas.toDataURL("image/png");
+    anchor.click();
+  };
+
   const exportPng = async () => {
     setExporting(true);
+    setImageError("");
+    setShareMessage("");
     try {
-      const output = document.createElement("canvas");
-      output.width = WIDTH;
-      output.height = HEIGHT;
-      const context = output.getContext("2d");
-      if (!context) throw new Error("Canvasを利用できません。");
-      context.fillStyle = "#f3e5c8";
-      context.fillRect(0, 0, WIDTH, HEIGHT);
-      context.fillStyle = "#b56b4d";
-      context.fillRect(0, 38, WIDTH, 15);
-      context.fillStyle = "#8c5a45";
-      context.font = "600 21px serif";
-      context.fillText("かざま隊の絵馬", 35, 29);
-      const drawing = canvasRef.current;
-      if (drawing) context.drawImage(drawing, 0, 0);
-
-      for (const layer of layers) {
-        const x = layer.x / 100 * WIDTH;
-        const y = layer.y / 100 * HEIGHT;
-        context.save();
-        context.translate(x, y);
-        context.rotate(layer.rotation * Math.PI / 180);
-        context.scale(layer.scale, layer.scale);
-        if (layer.type === "text") {
-          context.fillStyle = "#294b45";
-          context.font = "bold 42px 'Noto Sans JP', sans-serif";
-          context.textAlign = "center";
-          context.textBaseline = "middle";
-          context.shadowColor = "#6e4b3018";
-          context.shadowBlur = 4;
-          context.fillText(layer.text ?? "", 0, 0, 780);
-        } else if (layer.src) {
-          const image = new Image();
-          await new Promise<void>((resolve, reject) => {
-            image.onload = () => resolve();
-            image.onerror = () => reject(new Error("画像を書き出せませんでした。"));
-            image.src = layer.src!;
-          });
-          const maxWidth = 265;
-          const maxHeight = 225;
-          const scale = Math.min(maxWidth / image.width, maxHeight / image.height);
-          const width = image.width * scale;
-          const height = image.height * scale;
-          if (layer.frame !== "plain") {
-            context.fillStyle = layer.frame === "gold" ? "#d4ad68" : "#fffdf6";
-            context.fillRect(-width / 2 - 12, -height / 2 - 12, width + 24, height + 24);
-            context.strokeStyle = layer.frame === "flower" ? "#c77b75" : "#ddcfb6";
-            context.lineWidth = layer.frame === "flower" ? 5 : 2;
-            context.strokeRect(-width / 2 - 8, -height / 2 - 8, width + 16, height + 16);
-          }
-          context.drawImage(image, -width / 2, -height / 2, width, height);
-        }
-        context.restore();
-      }
-
-      const anchor = document.createElement("a");
-      anchor.download = "kgp-ema-2027.png";
-      anchor.href = output.toDataURL("image/png");
-      anchor.click();
+      downloadCanvas(await createExportCanvas());
     } catch (error) {
       setImageError(error instanceof Error ? error.message : "PNGを書き出せませんでした。");
     } finally {
@@ -319,7 +391,38 @@ export default function EmaEditor() {
     }
   };
 
-  const selected = layers.find(layer => layer.id === selectedId) ?? null;
+  const shareOnX = async () => {
+    setSharing(true);
+    setImageError("");
+    setShareMessage("");
+    const canShareFiles = typeof navigator.share === "function"
+      && navigator.canShare?.({ files: [new File([], "kgp-ema-2027.png", { type: "image/png" })] }) === true;
+    const shareWindow = canShareFiles ? null : window.open("about:blank", "_blank");
+    if (shareWindow) shareWindow.opener = null;
+    try {
+      const canvas = await createExportCanvas();
+      const blob = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob(value => value ? resolve(value) : reject(new Error("共有画像を作成できませんでした。")), "image/png");
+      });
+      const file = new File([blob], "kgp-ema-2027.png", { type: "image/png" });
+      const text = "私の2027年の絵馬はこんな感じ！！ みんなも作ってみよう！";
+      if (canShareFiles && navigator.share) {
+        shareWindow?.close();
+        await navigator.share({ files: [file], title: "わたしの絵馬 2027", text });
+      } else {
+        downloadCanvas(canvas);
+        const intent = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(window.location.origin + "/my-ema")}`;
+        if (shareWindow) shareWindow.location.href = intent;
+        setShareMessage("合成画像を保存しました。Xの投稿画面で画像を添付してください。");
+      }
+    } catch (error) {
+      shareWindow?.close();
+      if (error instanceof Error && error.name === "AbortError") return;
+      setImageError(error instanceof Error ? error.message : "X共有の準備に失敗しました。");
+    } finally {
+      setSharing(false);
+    }
+  };
 
   return (
     <GameFrame title="わたしの絵馬 2027" kicker="CREATE · MAKE IT YOURS" description="文字も、写真も、手描きも。自分だけの願いを一枚の絵馬に重ねて、SNSでシェアしよう。">
@@ -338,23 +441,31 @@ export default function EmaEditor() {
           </div>
 
           <div className={`ema-sheet-wrap tool-${tool}`}>
-            <div className="ema-sheet" ref={sheetRef}>
-              <div className="ema-top-ribbon">かざま隊の絵馬</div>
-              <div className="ema-string" />
-              <canvas ref={canvasRef} width={WIDTH} height={HEIGHT} onPointerDown={drawStart} onPointerMove={drawMove} onPointerUp={drawEnd} onPointerCancel={drawEnd}/>
-              {layers.map(layer => <div
-                key={layer.id}
-                className={`ema-object ${layer.type === "text" ? "ema-text-object" : "ema-image-object"} ${layer.frame === "white" ? "frame-white" : ""} ${layer.frame === "gold" ? "frame-gold" : ""} ${layer.frame === "flower" ? "frame-flower" : ""} ${selectedId === layer.id ? "is-selected" : ""}`}
-                style={{ left: layer.x + "%", top: layer.y + "%", transform: `translate(-50%, -50%) rotate(${layer.rotation}deg) scale(${layer.scale})` }}
-                onPointerDown={event => startDragLayer(event, layer)}
-                onPointerMove={moveLayer}
-                onPointerUp={finishDrag}
-                onPointerCancel={finishDrag}
-                onClick={() => setSelectedId(layer.id)}
-              >
-                {layer.type === "text" ? <span>{layer.text}</span> : <img src={layer.src} alt="追加した画像"/>}
-              </div>)}
-              <div className="ema-bottom-stamp">WISH FOR 2027 <span>✦</span></div>
+            <div className="ema-sheet" style={{ backgroundImage: `url("${emaBackground}")` }}>
+              <img className="ema-board-image" src={emaImage} alt="" draggable={false}/>
+              <div className="ema-content" ref={sheetRef}>
+                <canvas ref={canvasRef} width={WIDTH} height={HEIGHT} onPointerDown={drawStart} onPointerMove={drawMove} onPointerUp={drawEnd} onPointerCancel={drawEnd}/>
+                {layers.map(layer => <div
+                  key={layer.id}
+                  className={`ema-object ${layer.type === "text" ? "ema-text-object" : "ema-image-object"} ${layer.frame === "white" ? "frame-white" : ""} ${layer.frame === "gold" ? "frame-gold" : ""} ${layer.frame === "flower" ? "frame-flower" : ""} ${selectedId === layer.id ? "is-selected" : ""}`}
+                  style={{ left: layer.x + "%", top: layer.y + "%", color: layer.type === "text" ? layer.textColor ?? COLORS[0] : undefined, transform: `translate(-50%, -50%) rotate(${layer.rotation}deg) scale(${layer.scale})` }}
+                  onPointerDown={event => startDragLayer(event, layer)}
+                  onPointerMove={moveLayer}
+                  onPointerUp={finishDrag}
+                  onPointerCancel={finishDrag}
+                  onClick={() => setSelectedId(layer.id)}
+                >
+                  {selectedId === layer.id && tool === "select" && <>
+                    <button className="ema-object-handle move" type="button" aria-label="オブジェクトを移動" title="ドラッグして移動" onPointerUp={finishDrag} onPointerCancel={finishDrag}>
+                      <Move size={14}/>
+                    </button>
+                    <button className="ema-object-handle rotate" type="button" aria-label="オブジェクトを回転" title="ドラッグして回転" style={{ transform: `translate(50%, -50%) rotate(${-layer.rotation}deg) scale(${1 / layer.scale})` }} onPointerDown={event => startRotateLayer(event, layer)} onPointerUp={finishRotate} onPointerCancel={finishRotate}>
+                      <RotateCw size={14}/>
+                    </button>
+                  </>}
+                  {layer.type === "text" ? <span>{layer.text}</span> : <img src={layer.src} alt="追加した画像"/>}
+                </div>)}
+              </div>
             </div>
           </div>
           <div className="ema-canvas-hint">{tool === "pen" ? "キャンバスをなぞって描こう" : tool === "eraser" ? "消したい線をなぞろう" : "文字や画像を選択してドラッグで移動"}</div>
@@ -379,20 +490,35 @@ export default function EmaEditor() {
           </section>
           {selected && <section className="ema-control-section ema-selected-panel">
             <h3><MousePointer2 size={16}/> 選択中のオブジェクト</h3>
-            {selected.type === "text" && <label className="ema-label">テキスト<input value={selected.text ?? ""} onFocus={saveHistory} onChange={event => setLayers(old => old.map(layer => layer.id === selected.id ? { ...layer, text: event.target.value } : layer))}/></label>}
+            {selected.type === "text" && <>
+              <label className="ema-label">テキスト<input value={selected.text ?? ""} onFocus={saveHistory} onChange={event => setLayers(old => old.map(layer => layer.id === selected.id ? { ...layer, text: event.target.value } : layer))}/></label>
+              <div className="ema-text-color-options">
+                <span>文字色</span>
+                {TEXT_COLORS.map(value => <button key={value} type="button" className={(selected.textColor ?? COLORS[0]) === value ? "active" : ""} style={{ background: value }} onClick={() => updateSelected({ textColor: value })} aria-label={`文字色 ${value}`} title={`文字色 ${value}`}/>)}
+              </div>
+            </>}
             <label className="ema-range-label">サイズ <strong>{Math.round(selected.scale * 100)}%</strong></label>
             <input className="ema-range" type="range" min="60" max="170" value={Math.round(selected.scale * 100)} onChange={event => updateSelected({ scale: Number(event.target.value) / 100 })}/>
+            <div className="ema-transform-buttons" aria-label="サイズ調整">
+              <button type="button" onClick={() => resizeSelected(-0.1)} disabled={selected.scale <= 0.6} aria-label="小さくする"><Minus size={15}/></button>
+              <button type="button" onClick={() => resizeSelected(0.1)} disabled={selected.scale >= 1.7} aria-label="大きくする"><Plus size={15}/></button>
+            </div>
             <label className="ema-range-label">回転 <strong>{selected.rotation}°</strong></label>
-            <input className="ema-range" type="range" min="-30" max="30" value={selected.rotation} onChange={event => updateSelected({ rotation: Number(event.target.value) })}/>
+            <input className="ema-range" type="range" min="-180" max="180" value={selected.rotation} onChange={event => updateSelected({ rotation: Number(event.target.value) })}/>
+            <div className="ema-transform-buttons" aria-label="角度調整">
+              <button type="button" onClick={() => rotateSelected(-5)} disabled={selected.rotation <= -180} aria-label="左に回転"><RotateCcw size={15}/></button>
+              <button type="button" onClick={() => rotateSelected(5)} disabled={selected.rotation >= 180} aria-label="右に回転"><RotateCw size={15}/></button>
+            </div>
             {selected.type === "image" && <div className="ema-frame-options"><span>フレーム</span>{FRAMES.map(frame => <button key={frame} className={selected.frame === frame ? "active" : ""} onClick={() => updateSelected({ frame })}><Frame size={15}/>{frame === "plain" ? "なし" : frame === "white" ? "白" : frame === "gold" ? "金" : "花"}</button>)}</div>}
             <div className="ema-layer-actions"><button onClick={() => moveLayerOrder(1)} title="前面へ"><ArrowUp size={15}/></button><button onClick={() => moveLayerOrder(-1)} title="背面へ"><ArrowDown size={15}/></button><button onClick={deleteSelected} className="delete"><Trash2 size={15}/> 削除</button></div>
           </section>}
           <section className="ema-export-section">
-            <button className="ema-primary-button" onClick={exportPng} disabled={exporting}><Download size={17}/>{exporting ? "書き出し中…" : "PNGで保存"}</button>
-            <a className="ema-share-button" href={`https://twitter.com/intent/tweet?text=${encodeURIComponent("私の2027年の絵馬はこんな感じ！！ みんなも作ってみよう！")}&url=${encodeURIComponent(window.location.origin + "/my-ema")}`} target="_blank" rel="noreferrer">𝕏 でシェアする</a>
+            <button className="ema-primary-button" onClick={exportPng} disabled={exporting || sharing}><Download size={17}/>{exporting ? "書き出し中…" : "PNGで保存"}</button>
+            <button className="ema-share-button" onClick={shareOnX} disabled={exporting || sharing}>{sharing ? "共有画像を準備中…" : "𝕏 でシェアする"}</button>
             <button className="ema-clear-button" onClick={clearAll}><RotateCcw size={15}/> すべてクリア</button>
           </section>
           {imageError && <p className="arcade-error" role="alert">{imageError}</p>}
+          {shareMessage && <p className="ema-share-message" role="status">{shareMessage}</p>}
         </aside>
       </div>
     </GameFrame>
