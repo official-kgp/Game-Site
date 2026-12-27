@@ -37,6 +37,14 @@ export function createMotherboard(product: MotherboardProduct) {
   for (let i = 0; i < 4; i++) {
     box(root, [0.075, 0.105, 0.92], [1.18 + i * 0.16, 0.115, -0.08], "#111719", 0.55);
     box(root, [0.025, 0.025, 0.84], [1.18 + i * 0.16, 0.17, -0.08], boardAccent, 0.45);
+    for (const z of [-0.53, 0.37]) box(root, [0.09, 0.075, 0.055], [1.18 + i * 0.16, 0.16, z], "#d5d9d7", 0.72);
+  }
+  // M.2 connector and mounting points.
+  box(root, [0.2, 0.09, 0.34], [-0.22, 0.12, -0.2], "#111719", 0.5);
+  box(root, [0.16, 0.025, 0.25], [-0.22, 0.17, -0.2], "#c4b77f", 0.8);
+  for (const x of [-0.58, 0.12]) {
+    const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.025, 16), new THREE.MeshStandardMaterial({ color: "#aeb7b8", metalness: 0.85 }));
+    screw.position.set(x, 0.16, -0.2); root.add(screw);
   }
   // PCIe slots and reinforcement.
   box(root, [1.78, 0.08, 0.13], [-0.02, 0.105, -0.78], "#111719", 0.55);
@@ -47,6 +55,15 @@ export function createMotherboard(product: MotherboardProduct) {
   box(root, [0.8, 0.08, 0.22], [-0.22, 0.12, -0.48], "#4d585d", 0.68);
   // Chipset heatsink.
   box(root, [0.52, 0.13, 0.48], [1.05, 0.12, -0.94], "#465156", 0.65);
+  // 24-pin ATX and CPU EPS power sockets with visible contact wells.
+  box(root, [0.2, 0.2, 0.48], [1.48, 0.14, 0.92], "#101719", 0.5);
+  for (let row = 0; row < 2; row++) for (let col = 0; col < 12; col++) {
+    box(root, [0.012, 0.012, 0.012], [1.405 + col * 0.013, 0.245, 0.72 + row * 0.025], "#c6b77f", 0.7);
+  }
+  box(root, [0.22, 0.18, 0.2], [-1.25, 0.14, 1.0], "#101719", 0.5);
+  for (let row = 0; row < 2; row++) for (let col = 0; col < 4; col++) {
+    box(root, [0.025, 0.012, 0.025], [-1.32 + col * 0.045, 0.235, 0.94 + row * 0.045], "#c6b77f", 0.7);
+  }
   // Rear I/O block and board power connectors.
   box(root, [0.28, 0.3, 0.82], [-1.48, 0.17, 0.72], "#687276", 0.72);
   box(root, [0.18, 0.2, 0.34], [1.48, 0.13, 0.92], "#111719", 0.5);
