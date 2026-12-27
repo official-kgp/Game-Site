@@ -67,7 +67,7 @@ const INFO: Record<Phase, { title: string; description: string }> = {
   "select-gpu": { title: "グラフィックボードを選ぶ", description: "取り付けるGPUを選びます。選択したGPUの補助電源も後で接続します。" },
   "case-turn": { title: "ケースを横倒しにする", description: "3D作業台のケース側面にあるハンドルをタップして、GPUを取り付けやすい向きにします。" },
   "gpu-install": { title: "グラフィックボードを取り付ける", description: "GPUをPCIeスロットへドラッグし、ブラケットの固定ネジを締めます。" },
-  "component-cables": { title: "各パーツの電源端子を接続する", description: "電源から出ているケーブルの反対側を、マザーボード・CPU・GPU・ファン／クーラーの各端子へドラッグします。メモリとM.2 SSDに電源ケーブルは不要です。" },
+  "component-cables": { title: "各パーツの電源端子を接続する", description: "ケーブルの反対側を、24ピンATX・CPU補助電源・GPU補助電源・CPUクーラー／ポンプ・ケースファンの各端子へドラッグします。メモリとM.2 SSDに電源ケーブルは不要です。" },
   "cable-management": { title: "ケーブルを整える", description: "接続を確認したら、ケーブル整理ボタンで配線をまとめます。ここだけはワンクリックで完了します。" },
   complete: { title: "組み立て完了！", description: "選択したパーツでPCが完成しました。構成を確認し、完成カードをXでシェアできます。" },
 };
@@ -349,7 +349,7 @@ export default function PcBuilder() {
                 {cooler && <span><i className={FLOW_ORDER.indexOf(phase) > FLOW_ORDER.indexOf("cooler-install") ? "is-installed" : ""} />{cooler.name}</span>}
                 {fan && <span><i className={FLOW_ORDER.indexOf(phase) > FLOW_ORDER.indexOf("fan-install") ? "is-installed" : ""} />{fan.name} × 2</span>}
                 {psu && <span><i className={FLOW_ORDER.indexOf(phase) > FLOW_ORDER.indexOf("psu-cables") ? "is-installed" : ""} />{psu.name}</span>}
-                {gpu && <span><i className={phase === "complete" || phase === "cable-management" ? "is-installed" : ""} />{gpu.name}</span>}
+                {gpu && <span><i className={FLOW_ORDER.indexOf(phase) >= FLOW_ORDER.indexOf("component-cables") ? "is-installed" : ""} />{gpu.name}</span>}
               </div>
 
               {phase === "cable-management" && (
