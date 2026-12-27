@@ -8,7 +8,7 @@ import { createPointerRaycaster } from "./PcInteraction";
 import { getCpu, getMotherboard, type CpuId, type MotherboardId } from "./hardwareCatalog";
 
 export type AssemblyPhase =
-  | "cpu-open" | "cpu-place" | "cpu-close"
+  | "idle" | "cpu-open" | "cpu-place" | "cpu-close"
   | "memory-install"
   | "ssd-open" | "ssd-film" | "ssd-install" | "ssd-close"
   | "board-install" | "board-screw"
@@ -474,6 +474,7 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, o
       const record = hitTargets.find((target) => target.mesh === hit);
       if (!record) return;
       const current = propsRef.current.phase;
+      if (current === "idle") return;
       if (record.kind === "socket-lever" || record.kind.startsWith("ram-lock-") ||
           record.kind.startsWith("ssd-screw-") || record.kind.startsWith("ssd-cover-") ||
           record.kind.startsWith("board-screw-") || record.kind.startsWith("cooler-screw-") ||
