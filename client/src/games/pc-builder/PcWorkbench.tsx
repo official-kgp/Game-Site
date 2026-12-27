@@ -623,7 +623,7 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, o
       const index = phaseIndex[current] ?? -1;
       highestStage = Math.max(highestStage, index);
       const show = (minimum: number) => highestStage >= minimum;
-      const opening = current === "cpu-place";
+      const opening = current === "cpu-place" || current === "cpu-close";
       socket.lever.rotation.z = THREE.MathUtils.damp(socket.lever.rotation.z, opening ? -1.18 : 0, 8, delta);
       socket.hingePivot.rotation.x = THREE.MathUtils.damp(socket.hingePivot.rotation.x, opening ? -0.72 : 0, 7, delta);
       const coverMaterial = socket.protectiveCover.material as THREE.MeshStandardMaterial;
