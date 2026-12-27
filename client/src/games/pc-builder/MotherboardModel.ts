@@ -50,9 +50,7 @@ export function createMotherboard(product: MotherboardProduct) {
   box(root, [1.78, 0.08, 0.13], [-0.02, 0.105, -0.78], "#111719", 0.55);
   box(root, [1.78, 0.025, 0.035], [-0.02, 0.15, -0.78], "#a5aeb0", 0.7);
   box(root, [1.28, 0.08, 0.11], [-0.25, 0.105, -1.02], "#111719", 0.55);
-  // M.2 covers.
-  box(root, [0.92, 0.09, 0.25], [-0.22, 0.12, -0.2], "#697276", 0.72);
-  box(root, [0.8, 0.08, 0.22], [-0.22, 0.12, -0.48], "#4d585d", 0.68);
+  // Interactive M.2 heatsink covers are created by PcWorkbench so they can be removed and reinstalled.
   // Chipset heatsink.
   box(root, [0.52, 0.13, 0.48], [1.05, 0.12, -0.94], "#465156", 0.65);
   // 24-pin ATX and CPU EPS power sockets with visible contact wells.
