@@ -41,6 +41,7 @@ const FLOW_ORDER: Phase[] = [
 ];
 
 const INFO: Record<Phase, { title: string; description: string }> = {
+  idle: { title: "パーツ選択中", description: "パーツを選択したら、3D作業台で取り付けを続けます。" },
   "select-motherboard": { title: "マザーボードを選ぶ", description: "最初にマザーボードを選びます。選んだ基板の規格を基準に、後続パーツの取り付け位置を決めます。" },
   "select-cpu": { title: "CPUを選ぶ", description: "選択したマザーボードのCPUソケットに対応するCPUを選びます。" },
   "cpu-open": { title: "CPUソケットを開く", description: "ソケットのレバーをクリックしてロックを解除し、ロードプレートを開きます。" },
@@ -84,7 +85,7 @@ function choicesFor(phase: SelectionPhase): Choice[] {
     case "select-ssd":
       return SSDS.map((item) => ({ id: item.id, maker: item.maker, name: item.name, description: item.description, detail: item.interface + " / " + item.capacity + "TB" }));
     case "select-case":
-      return CASES.map((item) => ({ id: item.id, maker: item.maker, name: item.name, description: item.description, detail: item.formFactor 対応 }));
+      return CASES.map((item) => ({ id: item.id, maker: item.maker, name: item.name, description: item.description, detail: item.formFactor + "対応" }));
     case "select-cooler":
       return COOLERS.map((item) => ({ id: item.id, maker: item.maker + " · " + (item.type === "air" ? "空冷" : "水冷"), name: item.name, description: item.description, detail: item.cooling }));
     case "select-fan":
