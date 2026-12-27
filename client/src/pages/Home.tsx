@@ -9,7 +9,7 @@ import MemoryGame from "../games/MemoryGame";
 import OmikujiGame from "../games/OmikujiGame";
 import PcBuilder from "../games/pc-builder";
 
-type GameAccent = "bell" | "ema" | "memory" | "omikuji" | "fukuwarai" | "pcbuilder";
+type GameAccent = "bell" | "ema" | "memory" | "omikuji" | "fukuwarai";
 
 type GameEntry = {
   slug: string;
@@ -58,17 +58,6 @@ const games: GameEntry[] = [
     cta: "対戦を始める",
   },
   {
-    slug: "/2027-omikuji",
-    index: "04",
-    category: "SEASONAL",
-    categoryLabel: "季節イベント",
-    title: "2027 おみくじ",
-    description: "ござ吉も入った新年のおみくじ。ラッキーアイテムやホロメン、カラーを日本時間で1日1回占えます。",
-    accent: "omikuji",
-    meta: "1日1回 / お正月",
-    cta: "運勢を占う",
-  },
-  {
     slug: "/holox-fukuwarai",
     index: "05",
     category: "CREATE",
@@ -80,15 +69,15 @@ const games: GameEntry[] = [
     cta: "福笑いで遊ぶ",
   },
   {
-    slug: "/pc-builder",
-    index: "06",
-    category: "CREATE",
-    categoryLabel: "つくる",
-    title: "自作PCづくりを体験しよう！",
-    description: "CPU・メモリ・GPU・水冷／空冷など8種類のパーツを選んで、3Dモデルで組み立てよう。",
-    accent: "pcbuilder",
-    meta: "3D / パーツ選択",
-    cta: "PCを組み立てる",
+    slug: "/2027-omikuji",
+    index: "05",
+    category: "SEASONAL",
+    categoryLabel: "季節イベント",
+    title: "2027 おみくじ",
+    description: "ござ吉も入った新年のおみくじ。ラッキーアイテムやホロメン、カラーを日本時間で1日1回占えます。",
+    accent: "omikuji",
+    meta: "1日1回 / お正月",
+    cta: "運勢を占う",
   },
 ];
 
@@ -274,21 +263,6 @@ function CardArtwork({ accent }: { accent: GameAccent }) {
       </svg>
     );
   }
-  if (accent === "pcbuilder") {
-    return (
-      <svg viewBox="0 0 320 156" className="card-svg" aria-hidden="true">
-        <rect width="320" height="156" fill="#edf1eb" />
-        <path d="M99 35h122v88H99z" fill="#627f74" stroke="#344d46" strokeWidth="5" />
-        <path d="M109 45h102v66H109z" fill="#d5e3d9" />
-        <path d="M119 55h36v45h-36z" fill="#33715d" />
-        <rect x="163" y="55" width="13" height="45" rx="3" fill="#d2ab6c" />
-        <rect x="182" y="55" width="13" height="45" rx="3" fill="#a58cc4" />
-        <circle cx="254" cy="59" r="17" fill="none" stroke="#76928b" strokeWidth="5" />
-        <circle cx="254" cy="59" r="5" fill="#d2ab6c" />
-        <path d="M235 111h38" stroke="#76928b" strokeWidth="6" strokeLinecap="round" />
-      </svg>
-    );
-  }
   return (
     <svg viewBox="0 0 320 156" className="card-svg" aria-hidden="true">
       <rect width="320" height="156" fill="#eaf0ec" />
@@ -450,8 +424,13 @@ function PortalHome() {
           <div className="portal-game-grid">
             {filtered.map((game) => (
               <Link key={game.slug} href={game.slug} className={`game-card-v3 card-${game.accent}`}>
-                <div className="game-card-v3-media">
+                <div className={`game-card-v3-media ${game.accent === "omikuji" ? "omikuji-release-media" : ""}`}>
                   <CardArtwork accent={game.accent} />
+                  {game.accent === "omikuji" && (
+                    <div className="omikuji-release-overlay" aria-label="2027年1月1日解放">
+                      <strong>🎍 2027年1月1日解放 ✨</strong>
+                    </div>
+                  )}
                 </div>
                 <div className="game-card-v3-body">
                   <div className="game-card-v3-meta">
