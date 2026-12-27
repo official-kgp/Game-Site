@@ -283,11 +283,12 @@ export default function HoloXFukuwarai() {
     }
 
     const intent = "https://x.com/intent/post?text=" + encodeURIComponent(text);
-    const shareWindow = window.open(intent, "_blank", "noopener,noreferrer");
+    const shareWindow = window.open(intent, "_blank");
+    if (shareWindow) shareWindow.opener = null;
     setSharing(true);
     try {
       if (navigator.clipboard?.write && typeof ClipboardItem !== "undefined") {
-        await navigator.clipboard.write([new ClipboardItem({ "image/png": await shareFile.arrayBuffer().then(buffer => new Blob([buffer], { type: "image/png" })) })]);
+        await navigator.clipboard.write([new ClipboardItem({ "image/png": shareFile })]);
         setShareMessage("Xの投稿画面を開きました。画像はコピー済みです。投稿欄に貼り付けてください。");
       } else {
         setShareMessage("Xの投稿画面を開きました。画像を保存して投稿画面で添付してください。");
