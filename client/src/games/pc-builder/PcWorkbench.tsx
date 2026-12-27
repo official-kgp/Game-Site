@@ -482,15 +482,63 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, v
       }
     };
 
+    const canInteract = (kind: HitKind, current: AssemblyPhase) => {
+      if (current === "cpu-open" || current === "cpu-close") return kind === "socket-lever";
+      if (current === "cpu-place") return kind === "cpu";
+      if (current === "memory-install") {
+        if (kind === "ram-lock-0") return !ramPlaced[0];
+        if (kind === "ram-lock-1") return !ramPlaced[1];
+        if (kind === "ram-0") return ramLocksOpened[0] && !ramPlaced[0];
+        if (kind === "ram-1") return ramLocksOpened[1] && !ramPlaced[1];
+        return false;
+      }
+      if (current === "ssd-open") {
+        if (kind.startsWith("ssd-screw-")) return !ssdScrewsRemoved[Number(kind.slice(-1))];
+        if (kind === "ssd-cover-0") return ssdScrewsRemoved.every(Boolean) && !ssdCoversOpened[0];
+        if (kind === "ssd-cover-1") return ssdScrewsRemoved.every(Boolean) && !ssdCoversOpened[1];
+        return false;
+      }
+      if (current === "ssd-film") return kind === "ssd-film-0" ? !ssdFilmsRemoved[0] : kind === "ssd-film-1" ? !ssdFilmsRemoved[1] : false;
+      if (current === "ssd-install") return kind === "ssd-0" ? !ssdPlaced[0] : kind === "ssd-1" ? !ssdPlaced[1] : false;
+      if (current === "ssd-close") {
+        if (kind === "ssd-cover-0") return !ssdCoversClosed[0];
+        if (kind === "ssd-cover-1") return !ssdCoversClosed[1];
+        if (kind.startsWith("ssd-screw-")) return ssdCoversClosed.every(Boolean) && !ssdScrewsSecured[Number(kind.slice(-1))];
+        return false;
+      }
+      if (current === "board-install") return kind === "board-grip";
+      if (current === "board-screw") return kind.startsWith("board-screw-") && !boardScrews[Number(kind.slice(-1))];
+      if (current === "cooler-install") {
+        if (kind === "cooler") return !coolerPlaced;
+        if (kind === "radiator") return propsRef.current.coolerType === "liquid" && !radiatorPlaced;
+        if (kind.startsWith("cooler-screw-")) return coolerPlaced && (propsRef.current.coolerType === "air" || radiatorPlaced) && !coolerScrews[Number(kind.slice(-1))];
+        return false;
+      }
+      if (current === "fan-install") return kind === "fan-0" ? !fanPlaced[0] : kind === "fan-1" ? !fanPlaced[1] : false;
+      if (current === "psu-install") {
+        if (kind === "psu") return !psuPlaced;
+        return kind.startsWith("psu-screw-") && psuPlaced && !psuScrews[Number(kind.slice(-1))];
+      }
+      if (current === "psu-cables") return kind.startsWith("psu-cable-") && !psuCablesConnected[Number(kind.slice(-1))];
+      if (current === "case-turn") return kind === "case-turn";
+      if (current === "gpu-install") {
+        if (kind === "gpu") return !gpuPlaced;
+        return kind === "gpu-screw" && gpuPlaced && !gpuScrewed;
+      }
+      if (current === "component-cables") return kind.startsWith("component-cable-") && !componentCablesConnected[Number(kind.slice(-1))];
+      return false;
+    };
+
     const pointerDown = (event: PointerEvent) => {
-      ray.update(event);
-      const hits = ray.raycaster.intersectObjects(hitTargets.map((target) => target.mesh), true);
-      if (hits.length === 0) return;
-      const hit = hits[0].object;
-      const record = hitTargets.find((target) => target.mesh === hit);
-      if (!record) return;
       const current = propsRef.current.phase;
       if (current === "idle" || current === "complete" || current === "cable-management") return;
+      ray.update(event);
+      const interactiveTargets = hitTargets.filter((target) => canInteract(target.kind, current));
+      const hits = ray.raycaster.intersectObjects(interactiveTargets.map((target) => target.mesh), true);
+      if (hits.length === 0) return;
+      const hit = hits[0].object;
+      const record = interactiveTargets.find((target) => target.mesh === hit);
+      if (!record) return;
       if (record.kind === "socket-lever" || record.kind.startsWith("ram-lock-") ||
           record.kind.startsWith("ssd-screw-") || record.kind.startsWith("ssd-cover-") ||
           record.kind.startsWith("board-screw-") || record.kind.startsWith("cooler-screw-") ||
@@ -501,7 +549,7 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, v
       }
       const canDrag =
         (current === "cpu-place" && record.kind === "cpu") ||
-        (current === "memory-install" && (record.kind === "ram-0" || record.kind === "ram-1") && ramLocksOpened.every(Boolean)) ||
+        (current === "memory-install" && (record.kind === "ram-0" || record.kind === "ram-1") && ramLocksOpened[Number(record.kind.slice(-1))]) ||
         (current === "ssd-film" && (record.kind === "ssd-film-0" || record.kind === "ssd-film-1")) ||
         (current === "ssd-install" && (record.kind === "ssd-0" || record.kind === "ssd-1")) ||
         (current === "board-install" && record.kind === "board-grip") ||
