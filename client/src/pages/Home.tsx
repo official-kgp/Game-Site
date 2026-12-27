@@ -59,7 +59,7 @@ const games: GameEntry[] = [
   },
   {
     slug: "/holox-fukuwarai",
-    index: "05",
+    index: "04",
     category: "CREATE",
     categoryLabel: "つくる",
     title: "HoloX 福笑い",
