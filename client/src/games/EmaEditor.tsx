@@ -395,9 +395,7 @@ export default function EmaEditor() {
     setSharing(true);
     setImageError("");
     setShareMessage("");
-    const canShareFiles = typeof navigator.share === "function"
-      && navigator.canShare?.({ files: [new File([], "kgp-ema-2027.png", { type: "image/png" })] }) === true;
-    const shareWindow = canShareFiles ? null : window.open("about:blank", "_blank");
+    const shareWindow = window.open("about:blank", "_blank");
     if (shareWindow) shareWindow.opener = null;
     try {
       const canvas = await createExportCanvas();
@@ -405,16 +403,37 @@ export default function EmaEditor() {
         canvas.toBlob(value => value ? resolve(value) : reject(new Error("共有画像を作成できませんでした。")), "image/png");
       });
       const file = new File([blob], "kgp-ema-2027.png", { type: "image/png" });
-      const text = "私の2027年の絵馬はこんな感じ！！ みんなも作ってみよう！";
-      if (canShareFiles && navigator.share) {
+      const text = [
+        "私の今年のござ絵馬はこんな感じ！！",
+        "",
+        "みんなも作って、共有しよう！",
+        "https://game.official-kgp.com/my-ema",
+        "",
+        "#かざま隊の集いの場 #2027年",
+      ].join("\n");
+
+      if (typeof navigator.share === "function" && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })) {
         shareWindow?.close();
-        await navigator.share({ files: [file], title: "わたしの絵馬 2027", text });
-      } else {
-        downloadCanvas(canvas);
-        const intent = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(window.location.origin + "/my-ema")}`;
-        if (shareWindow) shareWindow.location.href = intent;
-        setShareMessage("合成画像を保存しました。Xの投稿画面で画像を添付してください。");
+        await navigator.share({ files: [file], title: "今年のござ絵馬", text });
+        setShareMessage("共有メニューからXを選択して投稿してください。");
+        return;
       }
+
+      let copied = false;
+      try {
+        if (navigator.clipboard?.write && typeof ClipboardItem !== "undefined") {
+          await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+          copied = true;
+        }
+      } catch {
+        copied = false;
+      }
+      const intent = "https://x.com/intent/post?text=" + encodeURIComponent(text);
+      if (shareWindow) shareWindow.location.href = intent;
+      else window.location.assign(intent);
+      setShareMessage(copied
+        ? "Xの投稿画面を開きました。画像はコピー済みです。投稿欄に貼り付けてください。"
+        : "Xの投稿画面を開きました。このブラウザでは画像の自動添付に対応していないため、画像はX側で選択してください。");
     } catch (error) {
       shareWindow?.close();
       if (error instanceof Error && error.name === "AbortError") return;
