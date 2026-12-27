@@ -372,6 +372,7 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, v
     let psuCablesConnected = [false, false, false];
     let gpuPlaced = false;
     let gpuScrewed = false;
+    let caseTurned = false;
     let componentCablesConnected = [false, false, false, false];
     let animationFrame = 0;
     let lastTime = 0;
@@ -488,7 +489,7 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, v
         return;
       }
       if (current === "case-turn" && kind === "case-turn") {
-        caseGroup.rotation.z = Math.PI / 2;
+        caseTurned = true;
         propsRef.current.onPhaseChange("gpu-install");
         return;
       }
@@ -745,6 +746,12 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, v
       films.forEach((film, idx) => { film.visible = current === "ssd-film" && !ssdFilmsRemoved[idx]; });
       ssds.forEach((ssd) => { ssd.visible = show(6); });
       caseGroup.visible = show(8);
+      caseGroup.rotation.z = THREE.MathUtils.damp(caseGroup.rotation.z, caseTurned ? Math.PI / 2 : 0, 5, delta);
+      visibleScrews.ssd.forEach((screw) => { screw.visible = show(4); });
+      visibleScrews.board.forEach((screw) => { screw.visible = show(9); });
+      visibleScrews.cooler.forEach((screw) => { screw.visible = show(10); });
+      visibleScrews.psu.forEach((screw) => { screw.visible = show(12); });
+      visibleScrews.gpu.forEach((screw) => { screw.visible = show(15); });
       boardGrip.visible = current === "board-install";
       cooler.visible = show(10);
       cooler.scale.setScalar(propsRef.current.coolerType === "liquid" ? 0.56 : 1);
@@ -760,9 +767,6 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, v
       const tieScale = current === "complete" ? 1 : current === "cable-management" ? 0.38 : 0;
       tieGroup.scale.setScalar(THREE.MathUtils.damp(tieGroup.scale.x, tieScale, 5, delta));
       if (current !== lastPhase) {
-        if (current === "case-turn") {
-          caseGroup.rotation.z = 0;
-        }
         lastPhase = current;
       }
       controls.update();
