@@ -3,6 +3,7 @@ import * as THREE from "three";
 export interface CpuSocketParts {
   group: THREE.Group;
   lever: THREE.Group;
+  hingePivot: THREE.Group;
   loadPlate: THREE.Group;
   protectiveCover: THREE.Mesh;
   hitTarget: THREE.Mesh;
@@ -18,13 +19,18 @@ export function createCpuSocket(): CpuSocketParts {
   const contactBed = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.035, 0.78), new THREE.MeshStandardMaterial({ color: "#b5a77b", roughness: 0.4, metalness: 0.72 }));
   contactBed.position.y = 0.26; group.add(contactBed);
 
+  // The hinge sits on the far edge of the socket. The plate is offset from
+  // this pivot so it swings up around its edge instead of rotating in place.
+  const hingePivot = new THREE.Group();
+  hingePivot.position.set(0, 0.3, -0.48);
   const plate = new THREE.Group();
-  plate.position.set(0, 0.3, 0);
+  plate.position.z = 0.48;
   const rim = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.055, 0.96), steel);
   plate.add(rim);
   const window = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.014, 0.78), new THREE.MeshStandardMaterial({ color: "#343c40", metalness: 0.72, roughness: 0.32 }));
   window.position.y = 0.034; plate.add(window);
-  group.add(plate);
+  hingePivot.add(plate);
+  group.add(hingePivot);
 
   const cover = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.025, 0.92), new THREE.MeshStandardMaterial({ color: "#d7dddc", transparent: true, opacity: 0.92, roughness: 0.3, metalness: 0.15 }));
   cover.position.set(0, 0.08, 0);
@@ -42,5 +48,5 @@ export function createCpuSocket(): CpuSocketParts {
 
   plate.userData.kind = "load-plate";
   cover.userData.kind = "protective-cover";
-  return { group, lever, loadPlate: plate, protectiveCover: cover, hitTarget };
+  return { group, lever, hingePivot, loadPlate: plate, protectiveCover: cover, hitTarget };
 }
