@@ -27,8 +27,8 @@ export function createCpuSocket(): CpuSocketParts {
   group.add(plate);
 
   const cover = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.025, 0.92), new THREE.MeshStandardMaterial({ color: "#d7dddc", transparent: true, opacity: 0.92, roughness: 0.3, metalness: 0.15 }));
-  cover.position.set(0, 0.39, 0);
-  group.add(cover);
+  cover.position.set(0, 0.08, 0);
+  plate.add(cover);
 
   const lever = new THREE.Group();
   lever.position.set(0.52, 0.31, 0.02);
