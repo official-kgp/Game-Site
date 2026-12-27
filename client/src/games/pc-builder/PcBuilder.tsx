@@ -184,13 +184,16 @@ export default function PcBuilder() {
     if (!name || buildParts.length === 0 || shareBusy) return;
     setShareBusy(true);
     setShareNotice("");
+    // Open synchronously from the click handler so the X composer is not blocked as a popup.
     const tweetWindow = window.open("about:blank", "_blank");
+
     try {
       const canvas = document.createElement("canvas");
       canvas.width = 1200;
       canvas.height = 675;
       const ctx = canvas.getContext("2d");
       if (!ctx) throw new Error("画像を生成できませんでした。");
+
       const background = ctx.createLinearGradient(0, 0, 1200, 675);
       background.addColorStop(0, "#f7faf8");
       background.addColorStop(1, "#dce8e2");
@@ -213,7 +216,6 @@ export default function PcBuilder() {
       ctx.roundRect(60, 230, 1080, 350, 24);
       ctx.fill();
 
-      // Capture the actual assembled 3D workbench, then pair it with this build's selected specs.
       ctx.save();
       ctx.beginPath();
       ctx.roundRect(80, 250, 430, 300, 18);
@@ -268,31 +270,75 @@ export default function PcBuilder() {
       ctx.fillText("game.official-kgp.com/pc-builder", 72, 630);
 
       const blob = await new Promise<Blob>((resolve, reject) => {
-        canvas.toBlob((result) => result ? resolve(result) : reject(new Error("画像の書き出しに失敗しました。")), "image/png");
+        canvas.toBlob(
+          (result) => result ? resolve(result) : reject(new Error("画像の書き出しに失敗しました。")),
+          "image/png"
+        );
       });
-      const objectUrl = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = objectUrl;
-      link.download = "my-pc-build.png";
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 45000);
 
       const postText =
-        name + " が組み立てたPC！\n" +
-        cpu?.name + " / " + gpu?.name + " / " + memory?.capacity + "GB / " + (ssd ? ssd.capacity * (motherboard?.recommendedM2Count ?? 2) : 0) + "TB\n" +
-        "自分でPCを組み立ててみよう！\nhttps://game.official-kgp.com/pc-builder";
-      const tweetUrl = "https://twitter.com/intent/tweet?text=" + encodeURIComponent(postText);
+        name + " が組み立てたPC！\\n" +
+        cpu?.name + " / " + gpu?.name + " / " + memory?.capacity + "GB / " +
+        (ssd ? ssd.capacity * (motherboard?.recommendedM2Count ?? 2) : 0) + "TB\\n" +
+        "自分でPCを組み立ててみよう！\\nhttps://game.official-kgp.com/pc-builder";
+      const file = new File([blob], "kgp-pc-build.png", { type: "image/png" });
+
+      // On browsers supporting file sharing, the native share sheet can pass the
+      // generated image and post text to X (when X is an available share target).
+      const supportsFileShare =
+        typeof navigator.share === "function" &&
+        typeof navigator.canShare === "function" &&
+        navigator.canShare({ files: [file] });
+
+      if (supportsFileShare) {
+        try {
+          await navigator.share({
+            files: [file],
+            title: title,
+            text: postText,
+          });
+          tweetWindow?.close();
+          setShareNotice("共有メニューを開きました。共有先にXを選ぶと、画像と本文をまとめて投稿できます。");
+          setShareOpen(false);
+          return;
+        } catch (error) {
+          if (error instanceof DOMException && error.name === "AbortError") {
+            tweetWindow?.close();
+            setShareNotice("共有をキャンセルしました。");
+            return;
+          }
+          // If native sharing is unavailable at runtime, continue with clipboard fallback.
+        }
+      }
+
+      let imageCopied = false;
+      try {
+        if (navigator.clipboard?.write && typeof ClipboardItem !== "undefined") {
+          await navigator.clipboard.write([
+            new ClipboardItem({ "image/png": blob }),
+          ]);
+          imageCopied = true;
+        }
+      } catch {
+        imageCopied = false;
+      }
+
+      const tweetUrl = "https://x.com/intent/post?text=" + encodeURIComponent(postText);
       if (tweetWindow) {
         tweetWindow.location.href = tweetUrl;
       } else {
-        setShareNotice("画像を保存しました。ポップアップがブロックされたため、Xの投稿画面は開けませんでした。画像を添付して投稿してください。");
+        window.location.assign(tweetUrl);
       }
+
+      setShareNotice(
+        imageCopied
+          ? "Xの投稿画面を開きました。画像はクリップボードにコピー済みです。投稿欄で Ctrl+V（スマートフォンでは長押ししてペースト）すると添付できます。"
+          : "Xの投稿画面を開きました。このブラウザでは画像の自動共有・コピーに対応していないため、画像添付はできません。"
+      );
       setShareOpen(false);
     } catch (error) {
-      if (tweetWindow) tweetWindow.close();
-      setShareNotice(error instanceof Error ? error.message : "画像の作成に失敗しました。");
+      tweetWindow?.close();
+      setShareNotice(error instanceof Error ? error.message : "共有画像の作成に失敗しました。");
     } finally {
       setShareBusy(false);
     }
@@ -400,7 +446,7 @@ export default function PcBuilder() {
                     ))}
                   </dl>
                   <div className="pc-share-area">
-                    <p>完成カードをPNG画像にして、Xでシェアできます。投稿本文にはPC Builderのリンクが入ります。</p>
+                    <p>完成画像・投稿本文・PC BuilderのリンクをまとめてXへ共有します。対応ブラウザでは共有先にXを選ぶだけで画像も添付できます。</p>
                     <button className="pc-next-button" onClick={openShareForm}>完成したPCをXでシェア</button>
                     {shareNotice && <p className="pc-share-notice">{shareNotice}</p>}
                     {shareOpen && (
@@ -414,9 +460,9 @@ export default function PcBuilder() {
                           placeholder="例：Suiten"
                           onChange={(event) => setNickname(event.target.value)}
                         />
-                        <small>ニックネームは完成画像にのみ表示します。画像を保存した後、Xの投稿画面が開きます。保存したPNG画像を投稿に添付してください。</small>
+                        <small>ニックネームは完成画像にのみ表示します。対応ブラウザでは共有メニューからXへ画像と本文を渡します。それ以外のブラウザでは画像をコピーしてXを開くので、投稿欄に貼り付けてください。</small>
                         <button className="pc-next-button" disabled={!nickname.trim() || shareBusy} onClick={shareBuild}>
-                          {shareBusy ? "画像を作成中…" : "画像を作成してXを開く"}
+                          {shareBusy ? "画像を作成中…" : "画像付きでXに共有"}
                         </button>
                         <button className="pc-share-cancel" onClick={() => setShareOpen(false)}>キャンセル</button>
                       </div>
