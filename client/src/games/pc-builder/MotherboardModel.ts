@@ -56,6 +56,13 @@ export function createMotherboard(product: MotherboardProduct) {
   box(root, [1.78, 0.08, 0.13], [-0.02, 0.105, -0.78], "#111719", 0.55);
   box(root, [1.78, 0.025, 0.035], [-0.02, 0.15, -0.78], "#a5aeb0", 0.7);
   box(root, [1.28, 0.08, 0.11], [-0.25, 0.105, -1.02], "#111719", 0.55);
+  // CPU cooler pump/fan and case-fan power headers.
+  box(root, [0.16, 0.09, 0.12], [-0.42, 0.13, 0.38], "#111719", 0.5);
+  box(root, [0.16, 0.09, 0.12], [1.28, 0.13, -0.35], "#111719", 0.5);
+  for (let pin = 0; pin < 4; pin++) {
+    box(root, [0.018, 0.025, 0.018], [-0.48 + pin * 0.04, 0.19, 0.38], "#c6b77f", 0.75);
+    box(root, [0.018, 0.025, 0.018], [1.22 + pin * 0.04, 0.19, -0.35], "#c6b77f", 0.75);
+  }
   // Interactive M.2 heatsink covers are created by PcWorkbench so they can be removed and reinstalled.
   // Chipset heatsink.
   box(root, [0.52, 0.13, 0.48], [1.05, 0.12, -0.94], "#465156", 0.65);
