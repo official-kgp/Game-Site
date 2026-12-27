@@ -146,6 +146,7 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, o
     cpu.rotation.y = -0.18;
     board.add(cpu);
     clickTarget(cpu, "cpu", [0, 0, 0], [0.85, 0.2, 0.85], hitTargets);
+    hitTargets[hitTargets.length - 1].object = cpu;
 
     // The four DIMM latches must be opened at the recommended A2/B2 slots before insertion.
     const ramLocks: THREE.Group[] = [];
@@ -327,6 +328,7 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, o
     const ray = createPointerRaycaster(camera, renderer.domElement);
     let drag: { object: THREE.Group; kind: HitKind; offset: THREE.Vector3; target: THREE.Vector3 } | null = null;
     let lastPhase = propsRef.current.phase;
+    let highestStage = -1;
     let ramLocksOpened = [false, false];
     let ramPlaced = [false, false];
     let ssdScrewsRemoved = [false, false, false, false];
@@ -618,7 +620,8 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, o
       lastTime = time;
       const current = propsRef.current.phase;
       const index = phaseIndex[current] ?? -1;
-      const show = (minimum: number) => index >= minimum;
+      highestStage = Math.max(highestStage, index);
+      const show = (minimum: number) => highestStage >= minimum;
       const opening = current === "cpu-place";
       socket.lever.rotation.z = THREE.MathUtils.damp(socket.lever.rotation.z, opening ? -1.18 : 0, 8, delta);
       socket.hingePivot.rotation.x = THREE.MathUtils.damp(socket.hingePivot.rotation.x, opening ? -0.72 : 0, 7, delta);
@@ -629,20 +632,20 @@ export default function PcWorkbench({ motherboardId, cpuId, phase, coolerType, o
       ramLocks.forEach((lock, idx) => {
         lock.rotation.z = THREE.MathUtils.damp(lock.rotation.z, ramLocksOpened[idx] ? -0.65 : 0, 10, delta);
       });
-      rams.forEach((ram, idx) => { ram.visible = show(3) && !ramPlaced[idx]; });
+      rams.forEach((ram) => { ram.visible = show(3); });
       ramLocks.forEach((lock) => { lock.visible = current === "memory-install"; });
       ssdCovers.forEach((cover) => { cover.visible = show(4); });
       films.forEach((film, idx) => { film.visible = current === "ssd-film" && !ssdFilmsRemoved[idx]; });
-      ssds.forEach((ssd, idx) => { ssd.visible = show(6) && !ssdPlaced[idx]; });
+      ssds.forEach((ssd) => { ssd.visible = show(6); });
       caseGroup.visible = show(8);
       boardGrip.visible = current === "board-install";
-      cooler.visible = show(10) && !coolerPlaced;
-      radiator.visible = current === "cooler-install" && propsRef.current.coolerType === "liquid" && !radiatorPlaced;
-      fans.forEach((fan, idx) => { fan.visible = show(11) && !fanPlaced[idx]; });
-      psu.visible = show(12) && !psuPlaced;
-      psuCables.forEach((cable, idx) => { cable.visible = current === "psu-cables" && !psuCablesConnected[idx]; });
-      gpu.visible = show(15) && !gpuPlaced;
-      componentCables.forEach((cable, idx) => { cable.visible = current === "component-cables" && !componentCablesConnected[idx]; });
+      cooler.visible = show(10);
+      radiator.visible = show(10) && propsRef.current.coolerType === "liquid";
+      fans.forEach((fan) => { fan.visible = show(11); });
+      psu.visible = show(12);
+      psuCables.forEach((cable) => { cable.visible = show(13); });
+      gpu.visible = show(15);
+      componentCables.forEach((cable) => { cable.visible = show(16); });
       cableGroup.visible = current === "component-cables" || current === "cable-management" || current === "complete";
       tieGroup.visible = current === "complete" || current === "cable-management";
       if (current !== lastPhase) {
