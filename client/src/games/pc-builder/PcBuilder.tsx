@@ -213,22 +213,55 @@ export default function PcBuilder() {
       ctx.roundRect(60, 230, 1080, 350, 24);
       ctx.fill();
 
+      // Capture the actual assembled 3D workbench, then pair it with this build's selected specs.
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(80, 250, 430, 300, 18);
+      ctx.clip();
+      const workbenchCanvas = document.querySelector<HTMLCanvasElement>(".pc-workbench canvas");
+      if (workbenchCanvas) {
+        try {
+          const preview = new Image();
+          preview.src = workbenchCanvas.toDataURL("image/png");
+          await preview.decode();
+          const scale = Math.min(430 / preview.width, 300 / preview.height);
+          const width = preview.width * scale;
+          const height = preview.height * scale;
+          ctx.drawImage(preview, 80 + (430 - width) / 2, 250 + (300 - height) / 2, width, height);
+        } catch {
+          ctx.fillStyle = "#e9efeb";
+          ctx.fillRect(80, 250, 430, 300);
+          ctx.fillStyle = "#527b68";
+          ctx.font = "700 24px sans-serif";
+          ctx.fillText("3D BUILD PREVIEW", 118, 395);
+          ctx.font = "18px sans-serif";
+          ctx.fillStyle = "#607269";
+          ctx.fillText("PC Builder", 118, 430);
+        }
+      }
+      ctx.restore();
+
       const fit = (value: string, maxWidth: number) => {
         let text = value;
         while (text.length > 3 && ctx.measureText(text).width > maxWidth) text = text.slice(0, -2) + "…";
         return text;
       };
       buildParts.forEach((part, index) => {
-        const column = index < 5 ? 0 : 1;
-        const row = index < 5 ? index : index - 5;
-        const x = 100 + column * 520;
-        const y = 278 + row * 58;
+        const y = 260 + index * 34;
         ctx.fillStyle = "#718078";
-        ctx.font = "19px sans-serif";
-        ctx.fillText(part[0], x, y);
+        ctx.font = "14px sans-serif";
+        ctx.fillText(part[0], 545, y);
         ctx.fillStyle = "#17251f";
-        ctx.font = "600 21px sans-serif";
-        ctx.fillText(fit(part[1], 455), x, y + 27);
+        ctx.font = "600 17px sans-serif";
+        ctx.fillText(fit(part[1], 555), 545, y + 19);
+        if (index < buildParts.length - 1) {
+          ctx.strokeStyle = "#edf1ee";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(545, y + 25);
+          ctx.lineTo(1110, y + 25);
+          ctx.stroke();
+        }
       });
       ctx.fillStyle = "#1d4939";
       ctx.font = "600 20px sans-serif";
