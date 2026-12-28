@@ -431,6 +431,16 @@
   box-shadow: 0 18px 36px -22px rgba(23, 37, 31, 0.24);
 }
 
+.game-card-v3-coming-soon {
+  cursor: default;
+}
+
+.game-card-v3-coming-soon:hover {
+  transform: none;
+  border-color: var(--kgp-line);
+  box-shadow: none;
+}
+
 .game-card-v3-media {
   overflow: hidden;
   border-bottom: 1px solid var(--kgp-line);
@@ -445,6 +455,10 @@
 
 .game-card-v3:hover .card-svg {
   transform: scale(1.03);
+}
+
+.game-card-v3-coming-soon:hover .card-svg {
+  transform: none;
 }
 
 .game-card-v3-body {
@@ -501,6 +515,10 @@
 
 .game-card-v3:hover .game-card-v3-foot svg {
   transform: translateX(4px);
+}
+
+.game-card-v3-coming-soon:hover .game-card-v3-foot svg {
+  transform: none;
 }
 
 .portal-empty {
