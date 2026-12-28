@@ -52,21 +52,36 @@ export default function GameFrame({ title, kicker, description, children }: Prop
       </main>
 
       <footer className="portal-footer">
-        <div className="portal-footer-brand">
-          <strong>かざま隊の集いの場</strong>
-          <span>GAME PORTAL</span>
-        </div>
-        <div className="portal-footer-button">
-          <a href="https://discord.gg/vykYySsdQe" target="_blank" rel="noreferrer" className="portal-footer-discord">
-            Join Discord Server <ExternalLink size={14} />
-          </a>
-        </div>
-        <span>© 2025 - 2027 かざま隊の集いの場</span>
-        <div className="footer-social">
-          <a href="https://x.com/official_kgp" target="_blank" rel="noopener" aria-label="X">𝕏</a>
-          <a href="https://instagram.com/kazamatai-gp" target="_blank" rel="noopener" aria-label="Instagram">Instagram</a>
-          <a href="https://www.youtube.com/@official_kgp" target="_blank" rel="noopener" aria-label="YouTube">YouTube</a>
-          <a href="https://note.com/official_kgp" target="_blank" rel="noopener" aria-label="note">note</a>
+        <div className="portal-footer-inner">
+          <div className="portal-footer-brand">
+            <strong>かざま隊の集いの場</strong>
+            <span>GAME PORTAL</span>
+          </div>
+
+          <div className="portal-footer-main">
+            <p className="portal-footer-description">
+              かざま隊の集いの場が運営するゲームポータルです。
+              季節にちなんだゲームや、いつでも楽しめるミニゲームをお届けします。
+            </p>
+            <div className="portal-footer-actions">
+              <a href="https://discord.gg/vykYySsdQe" target="_blank" rel="noreferrer" className="portal-footer-discord">
+                Join <ExternalLink size={14} />
+              </a>
+              <a href="https://official-kgp.com" target="_blank" rel="noreferrer" className="portal-footer-official">
+                公式サイト <ExternalLink size={14} />
+              </a>
+            </div>
+          </div>
+
+          <div className="portal-footer-bottom">
+            <span className="portal-footer-copyright">© 2025 - 2027 かざま隊の集いの場</span>
+            <div className="footer-social">
+              <a href="https://x.com/official_kgp" target="_blank" rel="noopener noreferrer" aria-label="X">𝕏</a>
+              <a href="https://instagram.com/kazamatai-gp" target="_blank" rel="noopener noreferrer" aria-label="Instagram">Instagram</a>
+              <a href="https://www.youtube.com/@official_kgp" target="_blank" rel="noopener noreferrer" aria-label="YouTube">YouTube</a>
+              <a href="https://note.com/official_kgp" target="_blank" rel="noopener noreferrer" aria-label="note">note</a>
+            </div>
+          </div>
         </div>
       </footer>
     </div>
