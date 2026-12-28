@@ -81,6 +81,10 @@ const games: GameEntry[] = [
   },
 ];
 
+// 「〜を覗いてみる」に表示するのは、公開中の一覧3タイトルだけに限定する。
+// coming soon や非公開タイトルを games に追加しても、ランダムリンクには混ざらない。
+const RANDOM_LINK_GAME_SLUGS = ["/2027nye-bell", "/my-ema", "/holomemory-game"] as const;
+
 const CATEGORIES = [
   { id: "ALL", label: "すべて" },
   { id: "SEASONAL", label: "期間限定" },
@@ -320,7 +324,12 @@ function PortalHeader() {
 function PortalHome() {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<(typeof CATEGORIES)[number]["id"]>("ALL");
-  const [randomGame] = useState(() => games[Math.floor(Math.random() * games.length)]);
+  const [randomGame] = useState(() => {
+    const eligibleGames = games.filter((game) =>
+      RANDOM_LINK_GAME_SLUGS.includes(game.slug as (typeof RANDOM_LINK_GAME_SLUGS)[number])
+    );
+    return eligibleGames[Math.floor(Math.random() * eligibleGames.length)];
+  });
 
   const filtered = useMemo(
     () =>
