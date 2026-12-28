@@ -299,7 +299,7 @@ function PortalHeader() {
     <header className="portal-header">
       <Link href="/" className="portal-logo">
         <span className="portal-logo-mark">
-          <img src="https://img.suiten.site/Image/kgp-logo.png" alt="かざま隊の集いの場" className="portal-logo-img" width={100} height={100} />
+          <img src="https://img.suiten.site/Image/kgp-logo.png" alt="かざま隊の集いの場" className="portal-logo-img" width={100} height={100} referrerPolicy="no-referrer" />
         </span>
         <span className="portal-logo-text">
           <strong>かざま隊の集いの場</strong>
@@ -422,30 +422,48 @@ function PortalHome() {
           </div>
 
           <div className="portal-game-grid">
-            {filtered.map((game) => (
-              <Link key={game.slug} href={game.slug} className={`game-card-v3 card-${game.accent}`}>
-                <div className={`game-card-v3-media ${game.accent === "omikuji" ? "omikuji-release-media" : ""}`}>
-                  <CardArtwork accent={game.accent} />
-                  {game.accent === "omikuji" && (
-                    <div className="omikuji-release-overlay" aria-label="2027年1月1日解放">
-                      <strong>🎍 2027年1月1日解放 ✨</strong>
+            {filtered.map((game) => {
+              const isComingSoon = game.accent === "omikuji" || game.accent === "fukuwarai";
+              const cardContent = (
+                <>
+                  <div className={`game-card-v3-media ${isComingSoon ? "omikuji-release-media" : ""}`}>
+                    <CardArtwork accent={game.accent} />
+                    {isComingSoon && (
+                      <div className="omikuji-release-overlay" aria-label="2027年1月1日解放予定">
+                        <strong>🎍 2027年1月1日解放 ✨</strong>
+                      </div>
+                    )}
+                  </div>
+                  <div className="game-card-v3-body">
+                    <div className="game-card-v3-meta">
+                      <span>{game.index} · {game.categoryLabel}</span>
+                      <span>{game.meta}</span>
                     </div>
-                  )}
-                </div>
-                <div className="game-card-v3-body">
-                  <div className="game-card-v3-meta">
-                    <span>{game.index} · {game.categoryLabel}</span>
-                    <span>{game.meta}</span>
+                    <h3>{game.title}</h3>
+                    <p>{game.description}</p>
+                    <div className="game-card-v3-foot">
+                      <span>{game.cta}</span>
+                      <ArrowRight size={16} />
+                    </div>
                   </div>
-                  <h3>{game.title}</h3>
-                  <p>{game.description}</p>
-                  <div className="game-card-v3-foot">
-                    <span>{game.cta}</span>
-                    <ArrowRight size={16} />
+                </>
+              );
+              const cardClassName = `game-card-v3 card-${game.accent}${isComingSoon ? " game-card-v3-coming-soon" : ""}`;
+
+              if (isComingSoon) {
+                return (
+                  <div key={game.slug} className={cardClassName} aria-disabled="true">
+                    {cardContent}
                   </div>
-                </div>
-              </Link>
-            ))}
+                );
+              }
+
+              return (
+                <Link key={game.slug} href={game.slug} className={cardClassName}>
+                  {cardContent}
+                </Link>
+              );
+            })}
           </div>
 
           {filtered.length === 0 && (
