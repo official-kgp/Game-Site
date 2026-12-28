@@ -299,7 +299,7 @@ function PortalHeader() {
     <header className="portal-header">
       <Link href="/" className="portal-logo">
         <span className="portal-logo-mark">
-          <img src="https://img.suiten.site/Image/kgp-logo.png" alt="かざま隊の集いの場" className="portal-logo-img" width={100} height={100} referrerPolicy="no-referrer" />
+          <img src="https://img.suiten.site/Image/kgp-logo.png" alt="かざま隊の集いの場" className="portal-logo-img" width={100} height={100} />
         </span>
         <span className="portal-logo-text">
           <strong>かざま隊の集いの場</strong>
@@ -424,9 +424,9 @@ function PortalHome() {
           <div className="portal-game-grid">
             {filtered.map((game) => (
               <Link key={game.slug} href={game.slug} className={`game-card-v3 card-${game.accent}`}>
-                <div className={`game-card-v3-media ${game.accent === "omikuji" || game.accent === "fukuwarai" ? "omikuji-release-media" : ""}`}>
+                <div className={`game-card-v3-media ${game.accent === "omikuji" ? "omikuji-release-media" : ""}`}>
                   <CardArtwork accent={game.accent} />
-                  {(game.accent === "omikuji" || game.accent === "fukuwarai") && (
+                  {game.accent === "omikuji" && (
                     <div className="omikuji-release-overlay" aria-label="2027年1月1日解放">
                       <strong>🎍 2027年1月1日解放 ✨</strong>
                     </div>
@@ -501,7 +501,7 @@ function PortalHome() {
             </p>
             <div className="portal-footer-actions">
               <a href="https://discord.gg/vykYySsdQe" target="_blank" rel="noreferrer" className="portal-footer-discord">
-                Join <ExternalLink size={14} />
+                Join Server <ExternalLink size={14} />
               </a>
               <a href="https://official-kgp.com" target="_blank" rel="noreferrer" className="portal-footer-official">
                 公式サイト <ExternalLink size={14} />
