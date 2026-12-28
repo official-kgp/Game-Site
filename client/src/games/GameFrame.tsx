@@ -21,6 +21,7 @@ export default function GameFrame({ title, kicker, description, children }: Prop
               className="portal-logo-img"
               width={100}
               height={100}
+              referrerPolicy="no-referrer"
             />
           </span>
           <span className="portal-logo-text">
