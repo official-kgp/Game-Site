@@ -499,12 +499,12 @@ function PortalHome() {
               <h2>
                 かざま隊の集いの場が運営する
                 <br />
-                ファンコミュニティ向けゲーム空間。
+                ゲームコミュニティの世界...
               </h2>
             </div>
             <div className="portal-about-copy">
               <p>
-                特別なアカウント登録やルーム作成なしで、誰でもすぐに遊べる構成を目指しています。ゲームエンジンは C++ / WebAssembly で構築され、ブラウザでもサーバーでも同じルールで動作します。
+                特別なアカウント登録やルーム作成なしで、誰でもすぐに遊ぶことができます。また、ブラウザだけで楽しめるミニゲーム集として、季節イベントやオンライン対戦など幅広く提供しています。
               </p>
               <a href="https://official-kgp.com" target="_blank" rel="noreferrer" className="portal-about-link">
                 かざま隊の集いの場 公式サイトへ <ArrowUpRight size={16} />
