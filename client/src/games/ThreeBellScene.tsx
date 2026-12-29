@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import * as THREE from "three";
 
-type Props = { swingKey: number; finished: boolean };
+type Props = { strikeTriggerRef: MutableRefObject<(() => void) | null>; finished: boolean };
 
 type RingWave = {
   mesh: THREE.Mesh<THREE.TorusGeometry, THREE.MeshBasicMaterial>;
@@ -16,7 +16,7 @@ type StrikeSpark = {
   maxAge: number;
 };
 
-export default function ThreeBellScene({ swingKey, finished }: Props) {
+export default function ThreeBellScene({ strikeTriggerRef, finished }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const triggerRef = useRef<(() => void) | null>(null);
   const [failed, setFailed] = useState(false);
@@ -464,6 +464,7 @@ export default function ThreeBellScene({ swingKey, finished }: Props) {
         }
       }
     };
+    strikeTriggerRef.current = () => triggerRef.current?.();
 
     const resize = () => {
       const width = Math.max(1, canvas.clientWidth);
@@ -611,6 +612,7 @@ export default function ThreeBellScene({ swingKey, finished }: Props) {
     return () => {
       alive = false;
       triggerRef.current = null;
+      strikeTriggerRef.current = null;
       window.cancelAnimationFrame(frame);
       window.removeEventListener("pointermove", onPointerMove);
       observer.disconnect();
@@ -625,12 +627,6 @@ export default function ThreeBellScene({ swingKey, finished }: Props) {
       });
     };
   }, []);
-
-  useEffect(() => {
-    if (swingKey > 0) {
-      triggerRef.current?.();
-    }
-  }, [swingKey]);
 
   return (
     <div className="bell3d-stage">
