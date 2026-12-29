@@ -303,7 +303,7 @@ function PortalHeader() {
     <header className="portal-header">
       <Link href="/" className="portal-logo">
         <span className="portal-logo-mark">
-          <img src="https://img.suiten.site/Image/kgp-logo.png" alt="かざま隊の集いの場" className="portal-logo-img" width={100} height={100} referrerPolicy="no-referrer" />
+          <img src="https://img.suiten.site/Image/kgp-game-logo.png" alt="GAME PORTAL" className="portal-logo-img" width={100} height={100} referrerPolicy="no-referrer" />
         </span>
         <span className="portal-logo-text">
           <strong>かざま隊の集いの場</strong>
@@ -517,8 +517,13 @@ function PortalHome() {
       <footer className="portal-footer">
         <div className="portal-footer-inner">
           <div className="portal-footer-brand">
-            <strong>かざま隊の集いの場</strong>
-            <span>GAME PORTAL</span>
+            <span className="portal-logo-mark portal-footer-brand-mark">
+              <img src="https://img.suiten.site/Image/kgp-logo.png" alt="かざま隊の集いの場" className="portal-logo-img" width={100} height={100} referrerPolicy="no-referrer" />
+            </span>
+            <div className="portal-footer-brand-text">
+              <strong>かざま隊の集いの場</strong>
+              <span>GAME PORTAL</span>
+            </div>
           </div>
 
           <div className="portal-footer-main">
