@@ -458,7 +458,7 @@ export default function ThreeBellScene({ strikeTriggerRef, finished }: Props) {
         physics.phaseTime = 0;
       } else {
         // Fast, responsive re-strike on rapid tapping
-        physics.queuedStrikes = Math.min(3, physics.queuedStrikes + 1);
+        physics.queuedStrikes = Math.min(24, physics.queuedStrikes + 1);
         if (physics.phase === "pullback") {
           physics.phaseTime = Math.max(physics.phaseTime, 0.06);
         }
