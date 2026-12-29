@@ -21,7 +21,13 @@ class FakeD1 {
     this.query = query;
     const statement = (values: (number | string)[] = []): D1Statement => ({
       bind: (...bound) => statement(bound),
-      all: async <T,>() => ({ results: this.rows.slice(0, Number(values[0] ?? 10)) as T[] }),
+      all: async <T,>() => {
+        if (query.includes("WHERE name = ?")) {
+          const needle = String(values[0]).toLocaleLowerCase();
+          return { results: this.rows.filter(row => row.name.toLocaleLowerCase() === needle).slice(0, 1) as T[] };
+        }
+        return { results: this.rows.slice(0, Number(values[0] ?? 10)) as T[] };
+      },
       run: async () => {
         this.inserted = values;
       },
@@ -57,6 +63,22 @@ describe("Cloudflare bell ranking Worker", () => {
     );
 
     expect(response.status).toBe(400);
+    expect(database.inserted).toBeNull();
+  });
+
+  it("rejects a duplicate name and preserves the earlier player's record", async () => {
+    const database = new FakeD1();
+    const response = await worker.fetch(
+      new Request("https://game.official-kgp.com/api/games/bell/scores", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "  いろは  ", timeMs: 65_432, taps: 420 }),
+      }),
+      { DB: database },
+    );
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ code: "NAME_ALREADY_EXISTS" });
     expect(database.inserted).toBeNull();
   });
 
