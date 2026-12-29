@@ -398,7 +398,7 @@ export default function MemoryGame() {
             </div>
             <div className="memory-vs">VS</div>
             <div className={`memory-player-card ${!isOnline && currentPlayer === 1 ? "turn-active" : ""} ${isOnline && mySeat === 0 && currentPlayer === 1 ? "turn-active" : ""}`}>
-              <div className="memory-player-avatar player-rival">{isOnline ? <Globe2 size={22}/> : <img src="https://img.suiten.site/Image/kazamaIroha-youtube.jpg" alt="風真いろは" />}</div>
+              <div className="memory-player-avatar player-rival">{isOnline ? <Globe2 size={22}/> : <img src="https://img.suiten.site/Image/kazamaIroha-youtube.jpg" alt="風真いろは" referrerPolicy="no-referrer" />}</div>
               <div><span>PLAYER 2</span><strong>{isOnline ? playerNames[1] || "PLAYER 2" : "風真いろは"}</strong></div>
               <b>{scores[1]} <small>ペア</small></b>
             </div>
