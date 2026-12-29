@@ -102,6 +102,18 @@ export default {
       if (!score) return json({ error: "名前または記録の形式が正しくありません。" }, 400);
 
       try {
+        const existing = await env.DB.prepare(
+          "SELECT id FROM bell_scores WHERE name = ? COLLATE NOCASE LIMIT 1",
+        )
+          .bind(score.name)
+          .all<{ id: number }>();
+        if (existing.results.length > 0) {
+          return json({
+            error: "その名前は既に登録されています。先に登録した方の記録を優先するため、別の名前をお使いください。",
+            code: "NAME_ALREADY_EXISTS",
+          }, 409);
+        }
+
         await env.DB.prepare(
           "INSERT INTO bell_scores (name, time_ms, taps) VALUES (?, ?, ?)",
         )
@@ -109,6 +121,12 @@ export default {
           .run();
         return json({ saved: true }, 201);
       } catch (error) {
+        if (error instanceof Error && /UNIQUE constraint failed: bell_scores\.name/i.test(error.message)) {
+          return json({
+            error: "その名前は既に登録されています。先に登録した方の記録を優先するため、別の名前をお使いください。",
+            code: "NAME_ALREADY_EXISTS",
+          }, 409);
+        }
         console.error("[bell-rankings] failed to save score", error);
         return json({ error: "記録を保存できませんでした。" }, 500);
       }
