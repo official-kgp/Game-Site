@@ -14,7 +14,7 @@ export default function GameFrame({ title, kicker, description, children }: Prop
     <div className="arcade-shell">
       <header className="portal-header">
         <Link href="/" className="portal-logo" aria-label="ゲーム一覧へ戻る">
-          <span className="portal-logo-mark">
+          <span className="portal-logo-mark portal-header-logo-mark">
             <img
               src="https://img.suiten.site/Image/kgp-game-logo.png"
               alt="GAME PORTAL"
