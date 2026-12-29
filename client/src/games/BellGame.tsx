@@ -61,7 +61,7 @@ export default function BellGame() {
   const [engineError, setEngineError] = useState("");
   const [count, setCount] = useState(0);
   const [taps, setTaps] = useState(0);
-  const [swingKey, setSwingKey] = useState(0);
+  const strikeTriggerRef = useRef<(() => void) | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const [finished, setFinished] = useState(false);
   const [rankings, setRankings] = useState<BellRanking[]>([]);
@@ -119,7 +119,7 @@ export default function BellGame() {
     const bonus = engine.tap();
     setCount(engine.getCount());
     setTaps(engine.getTapCount());
-    setSwingKey((value) => value + 1);
+    strikeTriggerRef.current?.();
     setShowSpark(bonus > 1);
     if (bonus > 1) window.setTimeout(() => setShowSpark(false), 900);
 
@@ -189,9 +189,9 @@ export default function BellGame() {
             </div>
             <span className="bell-badge">5倍ボーナスあり</span>
           </div>
-          <ThreeBellScene swingKey={swingKey} finished={finished} />
+          <ThreeBellScene strikeTriggerRef={strikeTriggerRef} finished={finished} />
           <div className="bell-action-area">
-            <button className="bell-hit-button" onClick={ring} disabled={!ready || finished} type="button">
+            <button className="bell-hit-button" onPointerDown={event => { if (event.isPrimary && event.button === 0) { event.preventDefault(); ring(); } }} onClick={event => { if (event.detail === 0) ring(); }} disabled={!ready || finished} type="button">
               <BellRing size={20} />
               <span>{finished ? "2,027回 達成" : ready ? "鐘を撞く" : "読み込み中…"}</span>
             </button>
