@@ -302,7 +302,7 @@ function PortalHeader() {
   return (
     <header className="portal-header">
       <Link href="/" className="portal-logo">
-        <span className="portal-logo-mark">
+        <span className="portal-logo-mark portal-header-logo-mark">
           <img src="https://img.suiten.site/Image/kgp-game-logo.png" alt="GAME PORTAL" className="portal-logo-img" width={100} height={100} referrerPolicy="no-referrer" />
         </span>
         <span className="portal-logo-text">
