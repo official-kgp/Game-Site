@@ -67,16 +67,19 @@
   place-items: center;
   background: var(--kgp-pine);
   color: #ffffff;
-/* Header app mark: circular crop with no colored backing behind transparent pixels. */
-.portal-header-logo-mark {
-  border-radius: 50%;
-  overflow: hidden;
-  background: transparent;
-}
-
   font-family: var(--kgp-serif);
   font-size: 19px;
   font-weight: 700;
+}
+
+/* Header app mark: true circular crop, with no backing color. */
+.portal-header-logo-mark {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: transparent;
 }
 
 .portal-logo-text strong,
