@@ -62,6 +62,7 @@ export default function BellGame() {
   const [count, setCount] = useState(0);
   const [taps, setTaps] = useState(0);
   const strikeTriggerRef = useRef<(() => void) | null>(null);
+  const prepareAudioRef = useRef<(() => void) | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const [finished, setFinished] = useState(false);
   const [rankings, setRankings] = useState<BellRanking[]>([]);
@@ -119,6 +120,8 @@ export default function BellGame() {
     const bonus = engine.tap();
     setCount(engine.getCount());
     setTaps(engine.getTapCount());
+    // Unlock/resume audio directly inside the user gesture; playback itself follows the 3D impact.
+    prepareAudioRef.current?.();
     strikeTriggerRef.current?.();
     setShowSpark(bonus > 1);
     if (bonus > 1) window.setTimeout(() => setShowSpark(false), 900);
@@ -189,7 +192,7 @@ export default function BellGame() {
             </div>
             <span className="bell-badge">5倍ボーナスあり</span>
           </div>
-          <ThreeBellScene strikeTriggerRef={strikeTriggerRef} finished={finished} />
+          <ThreeBellScene strikeTriggerRef={strikeTriggerRef} prepareAudioRef={prepareAudioRef} finished={finished} />
           <div className="bell-action-area">
             <button className="bell-hit-button" onPointerDown={event => { if (event.isPrimary && event.button === 0) { event.preventDefault(); ring(); } }} onClick={event => { if (event.detail === 0) ring(); }} disabled={!ready || finished} type="button">
               <BellRing size={20} />
