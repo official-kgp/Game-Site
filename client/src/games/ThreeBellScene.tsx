@@ -106,6 +106,10 @@ export default function ThreeBellScene({ strikeTriggerRef, prepareAudioRef, fini
     try {
       renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
     } catch {
+      prepareAudioRef.current = null;
+      audioDisposed = true;
+      pendingTones.length = 0;
+      void audioContext.close();
       setFailed(true);
       return;
     }
