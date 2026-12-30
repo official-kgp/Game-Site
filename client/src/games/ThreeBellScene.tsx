@@ -4,6 +4,7 @@ import * as THREE from "three";
 type Props = {
   strikeTriggerRef: MutableRefObject<(() => void) | null>;
   prepareAudioRef: MutableRefObject<(() => void) | null>;
+  soundEnabledRef: MutableRefObject<boolean>;
   finished: boolean;
 };
 
@@ -20,7 +21,7 @@ type StrikeSpark = {
   maxAge: number;
 };
 
-export default function ThreeBellScene({ strikeTriggerRef, prepareAudioRef, finished }: Props) {
+export default function ThreeBellScene({ strikeTriggerRef, prepareAudioRef, soundEnabledRef, finished }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const triggerRef = useRef<(() => void) | null>(null);
   const [failed, setFailed] = useState(false);
@@ -106,7 +107,7 @@ export default function ThreeBellScene({ strikeTriggerRef, prepareAudioRef, fini
       lastImpactAt = now;
       const tone = nextTone;
       nextTone = tone === "low" ? "high" : "low";
-      playToneImmediately(tone);
+      if (soundEnabledRef.current) playToneImmediately(tone);
     };
 
     void Promise.all([
