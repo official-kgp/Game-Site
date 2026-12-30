@@ -30,10 +30,14 @@ export default function ThreeBellScene({ strikeTriggerRef, prepareAudioRef, soun
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    // Audio is independent from input counting and is triggered only on the actual 3D impact.
-    const audioContext = new AudioContext();
+    // Create the audio context on the first user gesture to satisfy browser audio policies.
+    let audioContext: AudioContext | null = null;
+    let lowAudioData: ArrayBuffer | null = null;
+    let highAudioData: ArrayBuffer | null = null;
     let lowBuffer: AudioBuffer | null = null;
     let highBuffer: AudioBuffer | null = null;
+    let decodingAudio = false;
+    let audioDecodeFailed = false;
     let lastImpactAt = Number.NEGATIVE_INFINITY;
     let nextTone: "low" | "high" = "low";
     // Keep only the most recent impact while audio is loading or the context is suspended.
@@ -44,14 +48,20 @@ export default function ThreeBellScene({ strikeTriggerRef, prepareAudioRef, soun
     let currentGain: GainNode | null = null;
     let audioDisposed = false;
 
+    const closeAudioContext = () => {
+      const context = audioContext;
+      if (context) void context.close();
+    };
+
     const playToneImmediately = (tone: "low" | "high") => {
+      const context = audioContext;
       const buffer = tone === "low" ? lowBuffer : highBuffer;
-      if (!buffer || audioContext.state !== "running") {
+      if (!context || !buffer || context.state !== "running") {
         pendingTone = tone;
         return;
       }
 
-      const now = audioContext.currentTime;
+      const now = context.currentTime;
       // Cut off the previous bell sound with a very short fade so rapid impacts
       // stay aligned with the animation without producing a hard audio click.
       if (currentSource && currentGain) {
@@ -63,12 +73,12 @@ export default function ThreeBellScene({ strikeTriggerRef, prepareAudioRef, soun
         try { previousSource.stop(now + 0.012); } catch { /* source may already have ended */ }
       }
 
-      const source = audioContext.createBufferSource();
-      const gain = audioContext.createGain();
+      const source = context.createBufferSource();
+      const gain = context.createGain();
       source.buffer = buffer;
       gain.gain.setValueAtTime(1, now);
       source.connect(gain);
-      gain.connect(audioContext.destination);
+      gain.connect(context.destination);
       activeSources.add(source);
       activeGains.add(gain);
       currentSource = source;
@@ -86,14 +96,49 @@ export default function ThreeBellScene({ strikeTriggerRef, prepareAudioRef, soun
     };
 
     const flushPendingTone = () => {
-      if (pendingTone && audioContext.state === "running" && lowBuffer && highBuffer) {
+      if (!soundEnabledRef.current) {
+        pendingTone = null;
+      } else if (pendingTone && audioContext?.state === "running" && lowBuffer && highBuffer) {
         playToneImmediately(pendingTone);
       }
     };
 
+    const decodeAudio = () => {
+      const context = audioContext;
+      if (!context || !lowAudioData || !highAudioData || lowBuffer && highBuffer || decodingAudio || audioDecodeFailed) return;
+
+      decodingAudio = true;
+      void Promise.all([
+        context.decodeAudioData(lowAudioData.slice(0)),
+        context.decodeAudioData(highAudioData.slice(0)),
+      ]).then(([low, high]) => {
+        if (audioDisposed || context !== audioContext) return;
+        lowBuffer = low;
+        highBuffer = high;
+        flushPendingTone();
+      }).catch(error => {
+        audioDecodeFailed = true;
+        pendingTone = null;
+        console.warn("[bell-audio] failed to decode bell sounds", error);
+      }).finally(() => {
+        decodingAudio = false;
+      });
+    };
+
     const prepareAudio = () => {
-      if (audioContext.state === "suspended") {
-        void audioContext.resume().then(flushPendingTone).catch(() => undefined);
+      if (audioDisposed) return;
+      try {
+        audioContext ??= new AudioContext({ latencyHint: "interactive" });
+      } catch (error) {
+        console.warn("[bell-audio] failed to initialize audio", error);
+        return;
+      }
+
+      decodeAudio();
+      if (audioContext.state !== "running") {
+        void audioContext.resume().then(flushPendingTone).catch(error => {
+          console.warn("[bell-audio] failed to resume audio", error);
+        });
       } else {
         flushPendingTone();
       }
@@ -108,24 +153,25 @@ export default function ThreeBellScene({ strikeTriggerRef, prepareAudioRef, soun
       const tone = nextTone;
       nextTone = tone === "low" ? "high" : "low";
       if (soundEnabledRef.current) playToneImmediately(tone);
+      else pendingTone = null;
     };
 
     void Promise.all([
       fetch("/asset/Bonsho(Low).mp3").then(response => {
         if (!response.ok) throw new Error("low bell audio unavailable");
         return response.arrayBuffer();
-      }).then(data => audioContext.decodeAudioData(data)),
+      }),
       fetch("/asset/Bonsho(High).mp3").then(response => {
         if (!response.ok) throw new Error("high bell audio unavailable");
         return response.arrayBuffer();
-      }).then(data => audioContext.decodeAudioData(data)),
+      }),
     ]).then(([low, high]) => {
       if (audioDisposed) return;
-      lowBuffer = low;
-      highBuffer = high;
-      flushPendingTone();
+      lowAudioData = low;
+      highAudioData = high;
+      decodeAudio();
     }).catch(error => {
-      console.warn("[bell-audio] failed to preload bell sounds", error);
+      console.warn("[bell-audio] failed to load bell sounds", error);
       pendingTone = null;
     });
 
@@ -136,7 +182,7 @@ export default function ThreeBellScene({ strikeTriggerRef, prepareAudioRef, soun
       prepareAudioRef.current = null;
       audioDisposed = true;
       pendingTone = null;
-      void audioContext.close();
+      closeAudioContext();
       setFailed(true);
       return;
     }
@@ -734,7 +780,7 @@ export default function ThreeBellScene({ strikeTriggerRef, prepareAudioRef, soun
       activeGains.clear();
       currentSource = null;
       currentGain = null;
-      void audioContext.close();
+      closeAudioContext();
       window.cancelAnimationFrame(frame);
       window.removeEventListener("pointermove", onPointerMove);
       observer.disconnect();
