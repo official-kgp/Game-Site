@@ -72,6 +72,9 @@ export default function BellGame() {
   const [rankingSubmitted, setRankingSubmitted] = useState(false);
   const [rankingError, setRankingError] = useState("");
   const [showSpark, setShowSpark] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const soundEnabledRef = useRef(true);
+  soundEnabledRef.current = soundEnabled;
 
   useEffect(() => {
     let mounted = true;
@@ -190,9 +193,22 @@ export default function BellGame() {
               <span className="tiny-label">3D 鐘楼ビュー</span>
               <strong>願いを込めて、ひと撞き。</strong>
             </div>
-            <span className="bell-badge">5倍ボーナスあり</span>
+            <div className="bell-scene-controls">
+              <span className="bell-badge">5倍ボーナスあり</span>
+              <button
+                className="bell-sound-toggle"
+                type="button"
+                onClick={() => setSoundEnabled(enabled => !enabled)}
+                aria-label={soundEnabled ? "効果音をオフにする" : "効果音をオンにする"}
+                aria-pressed={soundEnabled}
+                title={soundEnabled ? "効果音をオフにする" : "効果音をオンにする"}
+              >
+                <span aria-hidden="true">{soundEnabled ? "🔉" : "🔇"}</span>
+                <span>{soundEnabled ? "SE ON" : "SE OFF"}</span>
+              </button>
+            </div>
           </div>
-          <ThreeBellScene strikeTriggerRef={strikeTriggerRef} prepareAudioRef={prepareAudioRef} finished={finished} />
+          <ThreeBellScene strikeTriggerRef={strikeTriggerRef} prepareAudioRef={prepareAudioRef} soundEnabledRef={soundEnabledRef} finished={finished} />
           <div className="bell-action-area">
             <button className="bell-hit-button" onPointerDown={event => { if (event.isPrimary && event.button === 0) { event.preventDefault(); ring(); } }} onClick={event => { if (event.detail === 0) ring(); }} disabled={!ready || finished} type="button">
               <BellRing size={20} />
