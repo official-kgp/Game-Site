@@ -892,6 +892,48 @@
   gap: 2px;
 }
 
+.bell-scene-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bell-sound-toggle {
+  min-height: 34px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--kgp-line);
+  border-radius: 8px;
+  background: var(--kgp-surface);
+  color: var(--kgp-ink);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.1s ease;
+}
+
+.bell-sound-toggle:hover {
+  background: var(--kgp-brass-soft);
+  border-color: #d9c18f;
+}
+
+.bell-sound-toggle:active {
+  transform: scale(0.96);
+}
+
+.bell-sound-toggle:focus-visible {
+  outline: 2px solid var(--kgp-pine);
+  outline-offset: 3px;
+}
+
+.bell-sound-toggle > span:first-child {
+  font-size: 17px;
+  line-height: 1;
+}
+
 .tiny-label {
   font-size: 11px;
   font-weight: 600;
