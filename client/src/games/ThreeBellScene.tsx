@@ -110,7 +110,7 @@ export default function ThreeBellScene({ strikeTriggerRef, prepareAudioRef, fini
     };
 
     void Promise.all([
-      fetch("/asset/Bonsho(low).mp3").then(response => {
+      fetch("/asset/Bonsho(Low).mp3").then(response => {
         if (!response.ok) throw new Error("low bell audio unavailable");
         return response.arrayBuffer();
       }).then(data => audioContext.decodeAudioData(data)),
