@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import * as THREE from "three";
 
-type Props = { strikeTriggerRef: MutableRefObject<(() => void) | null>; finished: boolean };
+type Props = {
+  strikeTriggerRef: MutableRefObject<(() => void) | null>;
+  prepareAudioRef: MutableRefObject<(() => void) | null>;
+  finished: boolean;
+};
 
 type RingWave = {
   mesh: THREE.Mesh<THREE.TorusGeometry, THREE.MeshBasicMaterial>;
@@ -16,7 +20,7 @@ type StrikeSpark = {
   maxAge: number;
 };
 
-export default function ThreeBellScene({ strikeTriggerRef, finished }: Props) {
+export default function ThreeBellScene({ strikeTriggerRef, prepareAudioRef, finished }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const triggerRef = useRef<(() => void) | null>(null);
   const [failed, setFailed] = useState(false);
@@ -24,6 +28,79 @@ export default function ThreeBellScene({ strikeTriggerRef, finished }: Props) {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+
+    // Audio is independent from input counting and is triggered only on the actual 3D impact.
+    const audioContext = new AudioContext();
+    let lowBuffer: AudioBuffer | null = null;
+    let highBuffer: AudioBuffer | null = null;
+    let nextAudioTime = 0;
+    let lastImpactAt = Number.NEGATIVE_INFINITY;
+    let nextTone: "low" | "high" = "low";
+    const pendingTones: Array<"low" | "high"> = [];
+    const activeSources = new Set<AudioBufferSourceNode>();
+    let audioDisposed = false;
+
+    const scheduleTone = (tone: "low" | "high") => {
+      const buffer = tone === "low" ? lowBuffer : highBuffer;
+      if (!buffer || audioContext.state !== "running") {
+        pendingTones.push(tone);
+        return;
+      }
+      const source = audioContext.createBufferSource();
+      source.buffer = buffer;
+      source.connect(audioContext.destination);
+      const startAt = Math.max(audioContext.currentTime, nextAudioTime);
+      nextAudioTime = startAt + buffer.duration;
+      activeSources.add(source);
+      source.onended = () => {
+        activeSources.delete(source);
+        source.disconnect();
+      };
+      source.start(startAt);
+    };
+
+    const flushPendingTones = () => {
+      if (audioContext.state !== "running" || !lowBuffer || !highBuffer) return;
+      while (pendingTones.length) scheduleTone(pendingTones.shift()!);
+    };
+
+    const prepareAudio = () => {
+      if (audioContext.state === "suspended") {
+        void audioContext.resume().then(flushPendingTones).catch(() => undefined);
+      } else {
+        flushPendingTones();
+      }
+    };
+    prepareAudioRef.current = prepareAudio;
+
+    const playImpactSound = () => {
+      const now = performance.now();
+      // A pause starts a fresh sequence with the low bell every time.
+      if (now - lastImpactAt > 1200) nextTone = "low";
+      lastImpactAt = now;
+      const tone = nextTone;
+      nextTone = tone === "low" ? "high" : "low";
+      scheduleTone(tone);
+    };
+
+    void Promise.all([
+      fetch("/asset/Bonsho(low).mp3").then(response => {
+        if (!response.ok) throw new Error("low bell audio unavailable");
+        return response.arrayBuffer();
+      }).then(data => audioContext.decodeAudioData(data)),
+      fetch("/asset/Bonsho(High).mp3").then(response => {
+        if (!response.ok) throw new Error("high bell audio unavailable");
+        return response.arrayBuffer();
+      }).then(data => audioContext.decodeAudioData(data)),
+    ]).then(([low, high]) => {
+      if (audioDisposed) return;
+      lowBuffer = low;
+      highBuffer = high;
+      flushPendingTones();
+    }).catch(error => {
+      console.warn("[bell-audio] failed to preload bell sounds", error);
+      pendingTones.length = 0;
+    });
 
     let renderer: THREE.WebGLRenderer;
     try {
@@ -364,6 +441,7 @@ export default function ThreeBellScene({ strikeTriggerRef, finished }: Props) {
     scene.add(waveGroup);
 
     const spawnStrikeEffect = () => {
+      playImpactSound();
       strikeFlash.intensity = 28;
       // Expanding golden acoustic wave around the strike point
       const waveGeo = new THREE.TorusGeometry(0.16, 0.022, 10, 48);
@@ -613,6 +691,15 @@ export default function ThreeBellScene({ strikeTriggerRef, finished }: Props) {
       alive = false;
       triggerRef.current = null;
       strikeTriggerRef.current = null;
+      prepareAudioRef.current = null;
+      audioDisposed = true;
+      pendingTones.length = 0;
+      for (const source of activeSources) {
+        try { source.stop(); } catch { /* source may already have ended */ }
+        source.disconnect();
+      }
+      activeSources.clear();
+      void audioContext.close();
       window.cancelAnimationFrame(frame);
       window.removeEventListener("pointermove", onPointerMove);
       observer.disconnect();
