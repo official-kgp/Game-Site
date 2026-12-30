@@ -1,4 +1,5 @@
 import { jsxLocPlugin } from "@builder.io/vite-plugin-jsx-loc";
+import express from "express";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import fs from "node:fs";
@@ -152,6 +153,24 @@ function vitePluginManusDebugCollector(): Plugin {
 // Static development and static publishing use the same public-value whitelist
 // as Express. Runtime-only secrets never enter the browser bundle. Express keeps
 // serving this path dynamically when the application server is selected.
+// Serve repository-level public/asset files in both Vite development and production builds.
+function vitePluginRootPublicAssets(): Plugin {
+  const sourceDir = path.join(PROJECT_ROOT, "public", "asset");
+  const outputDir = path.join(PROJECT_ROOT, "dist", "public", "asset");
+  return {
+    name: "root-public-assets",
+    configureServer(server) {
+      server.middlewares.use("/asset", express.static(sourceDir, { fallthrough: true }));
+    },
+    closeBundle() {
+      if (fs.existsSync(sourceDir)) {
+        fs.mkdirSync(path.dirname(outputDir), { recursive: true });
+        fs.cpSync(sourceDir, outputDir, { recursive: true });
+      }
+    },
+  };
+}
+
 function vitePluginPublicPlatformConfig(): Plugin {
   return {
     name: "manus-public-platform-config",
@@ -168,7 +187,7 @@ function vitePluginPublicPlatformConfig(): Plugin {
   };
 }
 
-const plugins = [vitePluginPublicPlatformConfig(), react(), tailwindcss(), jsxLocPlugin(), vitePluginManusDebugCollector()];
+const plugins = [vitePluginPublicPlatformConfig(), vitePluginRootPublicAssets(), react(), tailwindcss(), jsxLocPlugin(), vitePluginManusDebugCollector()];
 
 export default defineConfig({
   plugins,
